@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced 3D Well Completion Profile Tool - Ultra Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        /* CSS Variables */
+        :root {
+            --primary: #0f172a; --accent: #0284c7; --success: #10b981; --danger: #ef4444;
+            --bg-light: #f8fafc; --border: #cbd5e1; --text: #334155; --highlight: #fef08a;
+            /* Print Customizable Variables */
+            --rep-head-bg: #f1f5f9; --rep-head-txt: #334155; --rep-border: #cbd5e1;
+            --rep-section-bg: #0f172a; --rep-section-txt: #ffffff;
+        }
+
+        /* Base Resets & Layout */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: var(--bg-light); color: var(--text); padding: 12px; }
+        
+        /* Modal Styles */
+        #startup-modal { position: fixed; inset: 0; background: rgba(15,23,42,0.8); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 2000; transition: all 0.3s ease; }
+        .modal-content { background: rgba(255, 255, 255, 0.95); padding: 30px; border-radius: 16px; text-align: center; max-width: 600px; width: 95%; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.5); }
+        .modal-content h2 { color: var(--primary); margin-bottom: 8px; font-size: 21px; font-weight: 800; letter-spacing: -0.5px; }
+        .btn-panel { display: flex; gap: 15px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+        #saved-list { list-style: none; max-height: 120px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 5px; background: #f8fafc; text-align: left; }
+        #saved-list li { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #e2e8f0; font-size: 12px; background: white; margin-bottom: 4px; border-radius: 6px; transition: transform 0.2s; }
+        #saved-list li:hover { transform: translateX(4px); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+        /* UI Buttons */
+        .btn { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); position: relative; overflow: hidden; }
+        .btn:hover { opacity: 0.95; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .btn:active { transform: translateY(0); }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-warning { background: #eab308; color: white; }
+        .btn-excel { background: #16a34a; color: white; }
+        .btn-danger { background: var(--danger); color: white; padding: 4px 8px; font-size: 11px; }
+        .btn-secondary { background: #e2e8f0; color: var(--primary); }
+        .btn-xs { padding: 4px 8px; font-size: 10px; border-radius: 4px; }
+
+        /* Main Application Grid */
+        .app-container { display: grid; grid-template-columns: 600px 1fr; gap: 12px; max-width: 1800px; margin: 0 auto; height: calc(100vh - 40px); }
+        header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; background: var(--primary); color: white; padding: 12px 20px; border-radius: 10px; margin-bottom: 3px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        
+        .input-panel { background: white; padding: 16px; border-radius: 10px; overflow-y: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid var(--border); height: 100%; transition: all 0.3s ease; }
+        .input-panel::-webkit-scrollbar { width: 6px; }
+        .input-panel::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        
+        .output-panel { background: white; padding: 24px; border-radius: 10px; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 1px solid var(--border); display: grid; grid-template-columns: 1fr 380px; gap: 20px; height: 100%; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* Input Folders */
+        .folder { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; transition: all 0.3s ease; }
+        .folder-header { background: #f8fafc; padding: 10px 14px; font-size: 13px; font-weight: 700; color: var(--primary); cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s; }
+        .folder-header:hover { background: #f1f5f9; padding-left: 18px; }
+        .folder-content { padding: 14px; display: none; background: #fff; border-top: 1px solid #e2e8f0; }
+        .folder.active { box-shadow: 0 4px 12px rgba(0,0,0,0.05); border-color: #94a3b8; }
+        .folder.active .folder-content { display: block; }
+
+        /* Utility Grids */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .grid-6 { display: grid; grid-template-columns: 0.8fr 1fr 1fr 1fr 1fr 1fr; gap: 8px; }
+        
+        /* Form Controls */
+        .form-group { margin-bottom: 8px; }
+        label { display: block; font-size: 10px; font-weight: 700; margin-bottom: 4px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;}
+        input, select { width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 11px; background: #f8fafc; transition: all 0.2s; }
+        input:focus, select:focus { outline: none; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1); }
+
+        /* Input Tables */
+        .item-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 8px; font-size: 10px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+        .item-table th, .item-table td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px; text-align: center; vertical-align: middle; }
+        .item-table th { background: #f1f5f9; font-weight: bold; color: #1e293b; text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; }
+        .item-table input, .item-table select { width: 100%; padding: 4px; text-align: center; border: 1px solid transparent; background: transparent; border-radius: 4px; }
+        .item-table input:focus { border: 1px solid var(--accent); background: #fff; }
+        .item-table input[type="color"] { padding: 0; width: 24px; height: 24px; cursor: pointer; border-radius: 4px; border: 1px solid #cbd5e1; }
+
+        /* Output Report Styling */
+        .report-section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--rep-section-txt); background: var(--rep-section-bg); padding: 6px 12px; margin-top: 12px; margin-bottom: 6px; border-radius: 6px; letter-spacing: 0.8px; transition: all 0.3s; }
+        .report-table { width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 8px; transition: all 0.3s; }
+        .report-table th, .report-table td { border: 1px solid var(--rep-border); padding: 6px 8px; text-align: left; }
+        .report-table th { background: var(--rep-head-bg); font-weight: 700; color: var(--rep-head-txt); width: 25%; text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; }
+        
+        /* Themes */
+        .modern-layout .report-table th, .modern-layout .report-table td { border: none; border-bottom: 1px solid var(--rep-border); padding: 8px; }
+        .modern-layout .report-section-title { background: transparent; color: var(--rep-section-bg); border-bottom: 2px solid var(--rep-section-bg); border-radius: 0; padding-left: 0; font-size: 12px; }
+        .classic_pro { font-family: 'Times New Roman', serif !important; }
+        .classic_pro .report-section-title { background: #333; color: #fff; border-radius: 0; font-size: 13px; font-weight: bold; }
+        .classic_pro .report-table th, .classic_pro .report-table td { border: 1px solid #000; }
+        .neo_brutalism { border: 4px solid #000 !important; box-shadow: 8px 8px 0px #000 !important; background: #fff !important; }
+        .neo_brutalism .report-section-title { background: #000; color: #fff; border: 2px solid #000; box-shadow: 4px 4px 0px #f43f5e; border-radius: 0; }
+        .neo_brutalism .report-table th, .neo_brutalism .report-table td { border: 2px solid #000; }
+        .neo_brutalism .report-table th { background: #facc15; color: #000; text-transform: uppercase; }
+        .neo_brutalism .schematic-container { border: 4px solid #000; border-radius: 0; box-shadow: 6px 6px 0px #3b82f6; }
+        .glassmorphism { background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 100%) !important; border: 1px solid rgba(255,255,255,0.6) !important; box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15) !important; border-radius: 20px !important; }
+        .glassmorphism .report-table th { background: rgba(255,255,255,0.5); backdrop-filter: blur(4px); }
+        .tech_hologram { background: #020617 !important; color: #38bdf8 !important; font-family: 'Courier New', monospace; border: 1px solid #38bdf8 !important; }
+        .tech_hologram .report-section-title { background: transparent; color: #22d3ee; border: 1px solid #22d3ee; box-shadow: 0 0 10px #22d3ee; }
+        .tech_hologram .report-table th, .tech_hologram .report-table td { border: 1px solid #0ea5e9; }
+        .tech_hologram .report-table th { background: rgba(14, 165, 233, 0.2); color: #fff; }
+        .blueprint_print { background: #1e3a8a !important; color: #fff !important; font-family: monospace; }
+        .blueprint_print .report-section-title { background: #fff; color: #1e3a8a; }
+        .blueprint_print .report-table th, .blueprint_print .report-table td { border: 1px dashed #93c5fd; }
+        .blueprint_print .report-table th { background: rgba(255,255,255,0.1); color: #fff; }
+        .corporate_trust { background: #ffffff !important; font-family: 'Georgia', serif !important; }
+        .corporate_trust .report-section-title { background: #1e40af; color: #fff; text-align: center; }
+        .emerald_eco { background: #f0fdf4 !important; border: 2px solid #16a34a !important; border-radius: 12px !important; }
+        .emerald_eco .report-section-title { background: #16a34a; color: #fff; }
+        .ruby_elegant { background: #fdf2f8 !important; border: 1px solid #be185d !important; }
+        .ruby_elegant .report-section-title { background: #be185d; color: #fff; border-radius: 20px; }
+        .cyber_punk { background: #000 !important; color: #facc15 !important; border: 2px solid #f43f5e !important; font-family: Impact, sans-serif; }
+        .cyber_punk .report-section-title { background: #f43f5e; color: #000; text-transform: uppercase; font-style: italic; }
+        .academic_journal { background: #fff !important; font-family: 'Times New Roman', serif; border: none; }
+        .academic_journal .report-section-title { background: none; color: #000; border-bottom: 3px double #000; font-variant: small-caps; font-size: 14px; }
+        .academic_journal .report-table th, .academic_journal .report-table td { border-top: 1px solid #000; border-bottom: 1px solid #000; border-left: none; border-right: none; }
+        .ultra_pro_dash { background: #111827 !important; color: #e5e7eb !important; border-radius: 16px; box-shadow: inset 0 0 50px rgba(0,0,0,0.5); }
+        .ultra_pro_dash .report-section-title { background: linear-gradient(90deg, #6366f1, #a855f7); color: #fff; border-radius: 8px; }
+        .ultra_pro_dash .report-table th { background: #1f2937; color: #9ca3af; border: 1px solid #374151; }
+        .ultra_pro_dash .report-table td { border: 1px solid #374151; }
+        .arctic_frost { background: #f0f9ff !important; color: #0369a1 !important; border: 1px solid #bae6fd; }
+        .desert_sand { background: #fffbeb !important; color: #92400e !important; border: 1px solid #fcd34d; }
+        .velvet_dark { background: #2e1065 !important; color: #e9d5ff !important; border: 1px solid #c084fc; }
+        .ocean_breeze { background: #e0f2fe !important; color: #0369a1 !important; border: 1px solid #7dd3fc; }
+        .ocean_breeze .report-section-title { background: #0284c7; color: #fff; }
+        .synthwave { background: #2e1065 !important; color: #f0abfc !important; font-family: 'Courier New', monospace; border: 2px solid #d946ef; box-shadow: 0 0 15px #d946ef; }
+        .synthwave .report-section-title { background: #d946ef; color: #2e1065; text-transform: uppercase; }
+        .synthwave .report-table th { background: #4a044e; color: #f5d0fe; border-color: #d946ef; }
+        .minimal_dark { background: #18181b !important; color: #e4e4e7 !important; border: none; }
+        .minimal_dark .report-section-title { background: transparent; color: #fff; border-bottom: 1px solid #3f3f46; border-radius: 0; padding-left: 0; }
+        .minimal_dark .report-table th, .minimal_dark .report-table td { border: none; border-bottom: 1px solid #27272a; }
+        .neon_nights { background: #09090b !important; color: #4ade80 !important; font-family: monospace; border: 1px solid #22c55e; }
+        .neon_nights .report-section-title { background: #14532d; color: #4ade80; box-shadow: 0 0 8px #22c55e; }
+        .industrial_raw { background: #d6d3d1 !important; color: #44403c !important; border: 4px solid #78716c; border-radius: 0; }
+        .industrial_raw .report-section-title { background: #78716c; color: #f5f5f4; border-radius: 0; }
+        .retro_vintage { background: #fef3c7 !important; color: #78350f !important; font-family: 'Georgia', serif; border: 2px dashed #b45309; }
+        .retro_vintage .report-section-title { background: #b45309; color: #fef3c7; border-radius: 0; }
+        .forest_canopy { background: #dcfce7 !important; color: #14532d !important; border: 2px solid #22c55e; }
+        .forest_canopy .report-section-title { background: #166534; color: #fff; border-radius: 12px; }
+        .sunset_glow { background: #ffedd5 !important; color: #9a3412 !important; border: 1px solid #ea580c; }
+        .sunset_glow .report-section-title { background: linear-gradient(90deg, #ea580c, #f59e0b); color: #fff; }
+        .high_contrast { background: #000 !important; color: #fff !important; border: 2px solid #fff; }
+        .high_contrast .report-section-title { background: #fff; color: #000; }
+        .high_contrast .report-table th, .high_contrast .report-table td { border: 1px solid #fff; }
+        .pastel_dream { background: #fdf4ff !important; color: #86198f !important; border: 1px solid #f0abfc; border-radius: 24px; }
+        .pastel_dream .report-section-title { background: #f0abfc; color: #4a044e; border-radius: 20px; }
+
+        .theme_flat_ui { background: #ecf0f1 !important; color: #2c3e50 !important; font-family: 'Helvetica Neue', sans-serif; }
+        .theme_flat_ui .report-section-title { background: #34495e; color: #ecf0f1; border-radius: 4px; border: none; }
+        .theme_flat_ui .report-table th { background: #bdc3c7; color: #2c3e50; border: 1px solid #95a5a6; }
+        .theme_flat_ui .report-table td { border: 1px solid #95a5a6; }
+
+        .theme_material { background: #fafafa !important; color: #212121 !important; box-shadow: 0 4px 6px rgba(0,0,0,0.1); border: none; }
+        .theme_material .report-section-title { background: #6200ea; color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.2); border-radius: 4px; }
+        .theme_material .report-table th { background: #bb86fc; color: #000; border-bottom: 2px solid #6200ea; }
+        .theme_material .report-table td { border-bottom: 1px solid #e0e0e0; border-left: none; border-right: none; }
+
+        .theme_nordic { background: #eceff4 !important; color: #2e3440 !important; border: 2px solid #d8dee9; }
+        .theme_nordic .report-section-title { background: #5e81ac; color: #eceff4; }
+        .theme_nordic .report-table th { background: #81a1c1; color: #2e3440; border: 1px solid #d8dee9; }
+        .theme_nordic .report-table td { border: 1px solid #d8dee9; }
+
+        .theme_tokyo { background: #1a1b26 !important; color: #a9b1d6 !important; border: 1px solid #414868; }
+        .theme_tokyo .report-section-title { background: #7aa2f7; color: #1a1b26; border-radius: 8px; }
+        .theme_tokyo .report-table th { background: #24283b; color: #7dcfff; border: 1px solid #414868; }
+        .theme_tokyo .report-table td { border: 1px solid #414868; }
+
+        .theme_solarized { background: #fdf6e3 !important; color: #657b83 !important; border: 1px solid #eee8d5; }
+        .theme_solarized .report-section-title { background: #268bd2; color: #fdf6e3; }
+        .theme_solarized .report-table th { background: #eee8d5; color: #b58900; border: 1px solid #93a1a1; }
+        .theme_solarized .report-table td { border: 1px solid #93a1a1; }
+
+        .theme_dracula { background: #282a36 !important; color: #f8f8f2 !important; border: 2px solid #6272a4; }
+        .theme_dracula .report-section-title { background: #ff79c6; color: #282a36; }
+        .theme_dracula .report-table th { background: #44475a; color: #8be9fd; border: 1px solid #6272a4; }
+        .theme_dracula .report-table td { border: 1px solid #6272a4; }
+
+        .theme_monokai { background: #272822 !important; color: #f8f8f2 !important; border: 2px solid #75715e; }
+        .theme_monokai .report-section-title { background: #a6e22e; color: #272822; }
+        .theme_monokai .report-table th { background: #3e3d32; color: #fd971f; border: 1px solid #75715e; }
+        .theme_monokai .report-table td { border: 1px solid #75715e; }
+
+        .theme_github { background: #0d1117 !important; color: #c9d1d9 !important; border: 1px solid #30363d; border-radius: 6px; }
+        .theme_github .report-section-title { background: #21262d; color: #58a6ff; border: 1px solid #30363d; }
+        .theme_github .report-table th { background: #161b22; color: #8b949e; border: 1px solid #30363d; }
+        .theme_github .report-table td { border: 1px solid #30363d; }
+
+        .theme_slack { background: #4a154b !important; color: #ffffff !important; border: 2px solid #e01e5a; }
+        .theme_slack .report-section-title { background: #e01e5a; color: #ffffff; border-radius: 12px; }
+        .theme_slack .report-table th { background: #36c5f0; color: #4a154b; border: 1px solid #ffffff; }
+        .theme_slack .report-table td { border: 1px solid #ffffff; }
+
+        .theme_notion { background: #ffffff !important; color: #37352f !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif !important; border: none; }
+        .theme_notion .report-section-title { background: transparent; color: #37352f; border-bottom: 2px solid #e1dfdd; font-size: 14px; padding-left: 0; }
+        .theme_notion .report-table th { background: #f7f6f3; color: #37352f; border: 1px solid #e9e9e7; font-weight: 600; }
+        .theme_notion .report-table td { border: 1px solid #e9e9e7; }
+
+        /* SVG Schematic Container */
+        .schematic-container { 
+            border: 2px solid var(--primary); border-radius: 10px; background: white; 
+            display: flex; flex-direction: column; align-items: center; position: sticky; 
+            top: 15px; height: calc(100% - 10px); box-sizing: border-box; overflow: hidden;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.08); transition: all 0.4s ease;
+        }
+        #schematic-svg { width: 100%; height: 100%; display: block; transition: background 0.5s ease; }
+
+        .interactive-item { cursor: grab; outline: none; transform-origin: center; }
+        .interactive-item:active { cursor: grabbing; }
+        .interactive-item:hover { filter: drop-shadow(0px 6px 12px rgba(2, 132, 199, 0.6)); z-index: 100; }
+        .ext-overlay-image { cursor: move; pointer-events: all; }
+
+        @media print {
+            @page { size: A4 portrait; margin: 5mm; }
+            html, body { height: 100vh; max-height: 100vh; overflow: hidden !important; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .no-print { display: none !important; }
+            .app-container { display: block; height: 100vh; width: 100%; gap: 0; }
+            .output-panel { display: grid !important; grid-template-columns: 1fr 340px !important; gap: 10px !important; border: none !important; box-shadow: none !important; padding: 0 !important; width: 100% !important; height: 98vh !important; max-height: 285mm !important; overflow: hidden !important; }
+            .report-table th, .report-table td { padding: 3px 5px !important; font-size: 8px !important; line-height: 1.2; }
+            .report-table th { font-size: 7.5px !important; }
+            .report-section-title { font-size: 8.5px !important; padding: 3px 6px !important; margin-top: 4px !important; margin-bottom: 3px !important; border-radius: 3px !important; }
+            h1 { font-size: 14px !important; margin-bottom: 2px !important; }
+            .header-info-bar span { font-size: 9px !important; }
+            .schematic-container { border: 1px solid var(--primary) !important; border-radius: 4px !important; height: 97% !important; max-height: 275mm !important; overflow: hidden !important; box-shadow: none !important; position: relative !important; top: 0 !important; page-break-inside: avoid !important; }
+        }
+
+        .pdf-export-mode { width: 210mm !important; height: 297mm !important; overflow: hidden !important; display: grid !important; grid-template-columns: 1fr 340px !important; gap: 10px !important; padding: 8px !important; border: none !important; box-shadow: none !important; background: white !important; }
+        .pdf-export-mode .report-table th, .pdf-export-mode .report-table td { padding: 3px 5px !important; font-size: 8px !important; }
+        .pdf-export-mode .report-section-title { font-size: 8.5px !important; padding: 3px 6px !important; margin-top: 4px !important; margin-bottom: 3px !important; }
+        .pdf-export-mode h1 { font-size: 14px !important; margin-bottom: 2px !important; }
+        .pdf-export-mode .schematic-container { height: 97% !important; border-width: 1px !important; position: relative; top: 0; }
+    </style>
+</head>
+<body>
+
+    <datalist id="apiGrades"><option value="H-40"><option value="J-55"><option value="K-55"><option value="N-80"><option value="L-80"><option value="C-90"><option value="T-95"><option value="P-110"><option value="Q-125"></datalist>
+    <datalist id="apiThreads"><option value="BTC"><option value="LTC"><option value="STC"><option value="VAM TOP"><option value="TenarisHydril"><option value="Premium"></datalist>
+
+    <div id="startup-modal">
+        <div class="modal-content">
+            <h2>Well Engineering System Pro</h2>
+            <div class="btn-panel">
+                <button class="btn btn-primary" onclick="AppController.init('new')">🆕 New Well Profile</button>
+                <button class="btn btn-secondary" onclick="AppController.init('demo')">💡 Load Demo Data</button>
+            </div>
+            <div style="text-align: left; font-size: 12px; font-weight: bold; margin-bottom: 5px; color: #475569;">📂 Saved Profiles:</div>
+            <ul id="saved-list"></ul>
+        </div>
+    </div>
+
+    <div class="app-container">
+        
+        <header class="no-print">
+            <h2 style="font-size: 16px; font-weight: 800; letter-spacing: 0.5px;">Advanced Subsurface Profiler - Ultra Pro</h2>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn btn-secondary" onclick="location.reload()">🔄 Main</button>
+                <button class="btn btn-success" onclick="StorageManager.save()">💾 Save</button>
+                <button class="btn btn-warning" onclick="window.print()">🖨️ Print</button>
+                <button class="btn btn-primary" onclick="ExportManager.generatePDF()">🚀 PDF</button>
+                <button class="btn btn-excel" onclick="ExportManager.generateExcel()">📊 Export Excel</button>
+            </div>
+        </header>
+
+        <div class="input-panel no-print" id="main-inputs">
+            
+            <div class="folder active" id="folder-1">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)"><span>1. General Well Info & Logos</span></div>
+                <div class="folder-content">
+                    <div class="grid-2" style="background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:10px; border: 1px dashed #cbd5e1;">
+                        <div class="form-group"><label>Left Logo</label><input type="file" id="logoLeftInput" accept="image/*" onchange="UIHelper.previewLogo('left', this)" style="background: white;"></div>
+                        <div class="form-group"><label>Right Logo</label><input type="file" id="logoRightInput" accept="image/*" onchange="UIHelper.previewLogo('right', this)" style="background: white;"></div>
+                    </div>
+                    <div class="grid-2">
+                        <div class="form-group"><label>Customer/Company</label><input type="text" id="custName" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Field Name</label><input type="text" id="fieldName" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Well No</label><input type="text" id="wellNo" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Report Date</label><input type="date" id="reportDate" oninput="AppController.render()"></div>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; background:#f0f9ff; padding:10px; border:1px solid #bae6fd; border-radius:8px; margin:10px 0;">
+                        <div class="form-group">
+                            <label>Well Type</label>
+                            <select id="wellType" onchange="UIHelper.toggleWellTypeFields(); AppController.render()">
+                                <option value="Vertical">Vertical</option><option value="Deviated" selected>Deviated</option>
+                            </select>
+                        </div>
+                        <div class="form-group dev-field"><label>Max Inc (°)</label><input type="number" step="0.1" id="inclination" value="50" oninput="AppController.render()"></div>
+                        <div class="form-group dev-field"><label style="color:#047857;">Inc Scale</label><input type="number" step="0.1" id="scaleInc" value="1.0" onchange="AppController.render()"></div>
+                        <div class="form-group dev-field"><label>KOP (m)</label><input type="number" id="kopDepth" value="200" oninput="AppController.render()"></div>
+                        <div class="form-group dev-field"><label style="color:#047857;">KOP Scale</label><input type="number" step="0.1" id="scaleKop" value="1.0" onchange="AppController.render()"></div>
+                        <div class="form-group dev-field"><label>Azimuth (°)</label><input type="number" step="0.1" id="azimuth" value="0" oninput="AppController.render()"></div>
+                    </div>
+
+                    <div class="grid-4" style="background:#fffbeb; padding:10px; border:1px solid #fde68a; border-radius:8px; margin:10px 0;">
+                        <div class="form-group"><label>Spud Date</label><input type="date" id="spudDate" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Comp Date</label><input type="date" id="compDate" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>TVD (m)</label><input type="number" id="targetTvd" oninput="AppController.render()"></div>
+                        <div class="form-group" id="mdContainer"><label>MD (m)</label><input type="number" id="targetMd" oninput="AppController.render()"></div>
+                    </div>
+                    <div class="grid-2">
+                        <div class="form-group"><label>Rig Name</label><input type="text" id="rigName" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Rig Floor Hgt(m)</label><input type="number" id="rigFloor" oninput="AppController.render()"></div>
+                    </div>
+                    <div style="border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 10px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <span style="font-weight: 800; font-size: 10px; color: var(--accent);">CUSTOM WELL INFO</span>
+                            <button class="btn btn-secondary btn-xs" onclick="DynamicFields.add('f1')">➕ Add Field</button>
+                        </div>
+                        <div id="f1-custom-fields"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-2">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)"><span>2. Casing & Tubing Data</span></div>
+                <div class="folder-content">
+                    <div style="font-weight: 800; font-size: 11px; color: var(--accent); margin-bottom: 6px; text-transform: uppercase;">Casing Config:</div>
+                    
+                    <div class="grid-6" style="align-items: end; background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:6px 0;">
+                        <span style="font-size:10px; font-weight:bold; color:#475569;">30" Cond:</span>
+                        <div class="form-group"><label>Depth(m)</label><input type="number" id="csg30Depth" oninput="AppController.render()"></div>
+                        <div class="form-group"><label style="color:#047857;" title="Width Scale">W.Scale</label><input type="number" step="0.1" id="scaleCsg30" value="1.0" onchange="AppController.render()"></div>
+                        <div class="form-group"><label>Wt</label><input type="text" id="csg30Wt" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Gr</label><input type="text" id="csg30Gr" list="apiGrades" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Th</label><input type="text" id="csg30Th" list="apiThreads" oninput="AppController.render()"></div>
+                    </div>
+                    <div class="grid-6" style="align-items: end; background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:6px 0;">
+                        <span style="font-size:10px; font-weight:bold; color:#475569;">20" Surf:</span>
+                        <div class="form-group"><label>Depth(m)</label><input type="number" id="csg20Depth" oninput="AppController.render()"></div>
+                        <div class="form-group"><label style="color:#047857;" title="Width Scale">W.Scale</label><input type="number" step="0.1" id="scaleCsg20" value="1.0" onchange="AppController.render()"></div>
+                        <div class="form-group"><label>Wt</label><input type="text" id="csg20Wt" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Gr</label><input type="text" id="csg20Gr" list="apiGrades" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Th</label><input type="text" id="csg20Th" list="apiThreads" oninput="AppController.render()"></div>
+                    </div>
+                    <div class="grid-6" style="align-items: end; background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:6px 0;">
+                        <span style="font-size:10px; font-weight:bold; color:#475569;">13-3/8" Int:</span>
+                        <div class="form-group"><label>Depth(m)</label><input type="number" id="csg13Depth" oninput="AppController.render()"></div>
+                        <div class="form-group"><label style="color:#047857;" title="Width Scale">W.Scale</label><input type="number" step="0.1" id="scaleCsg13" value="1.0" onchange="AppController.render()"></div>
+                        <div class="form-group"><label>Wt</label><input type="text" id="csg13Wt" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Gr</label><input type="text" id="csg13Gr" list="apiGrades" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Th</label><input type="text" id="csg13Th" list="apiThreads" oninput="AppController.render()"></div>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 0.8fr 1fr 1fr 1fr; gap: 8px; align-items: end; background:#f0fdf4; padding:6px 0; border-bottom:1px solid #e2e8f0;">
+                        <div class="form-group"><label>Prod Size</label><input type="text" id="csgProdSize" placeholder="9.625" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Depth(m)</label><input type="number" id="csgProdDepth" oninput="AppController.render()"></div>
+                        <div class="form-group"><label style="color:#047857;" title="Width Scale">W.Scale</label><input type="number" step="0.1" id="scaleProd" value="1.0" onchange="AppController.render()"></div>
+                        <div class="form-group"><label>Wt</label><input type="text" id="csgProdWt" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Gr</label><input type="text" id="csgProdGr" list="apiGrades" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Th</label><input type="text" id="csgProdTh" list="apiThreads" oninput="AppController.render()"></div>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 0.8fr 1fr 1fr 1fr; gap: 8px; align-items: end; background:#fffbeb; padding:6px 0; border-radius: 6px;">
+                        <div class="form-group"><label>Lnr Size</label><input type="text" id="linerSize" placeholder="7" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Top(m)</label><input type="number" id="linerTop" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Btm(m)</label><input type="number" id="linerBtm" oninput="AppController.render()"></div>
+                        <div class="form-group"><label style="color:#047857;" title="Width Scale">W.Scale</label><input type="number" step="0.1" id="scaleLiner" value="1.0" onchange="AppController.render()"></div>
+                        <div class="form-group"><label>Wt</label><input type="text" id="linerWt" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Gr</label><input type="text" id="linerGr" list="apiGrades" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Th</label><input type="text" id="linerTh" list="apiThreads" oninput="AppController.render()"></div>
+                    </div>
+                    
+                    <div class="grid-2" style="background:#fef08a; padding:8px; border-radius:6px; margin-top:8px; border: 1px solid #facc15;">
+                        <div class="form-group"><label>Shoe Size(in)</label><input type="text" id="shoeSize" placeholder="e.g. 9.625" oninput="AppController.render()"></div>
+                        <div class="form-group"><label>Shoe Depth(m)</label><input type="number" id="shoeDepth" placeholder="Depth..." oninput="AppController.render()"></div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px;">
+                        <span style="font-weight: 800; font-size: 11px; color: var(--accent);">TUBING MATRIX:</span>
+                        <button class="btn btn-secondary btn-xs" onclick="TableManager.addRow('tubing')">➕ Add</button>
+                    </div>
+                    <table class="item-table">
+                        <thead><tr><th>Size</th><th>Wt</th><th>Gr</th><th>Th</th><th>Btm(m)</th><th>X</th></tr></thead>
+                        <tbody id="tubing-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-3">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)">
+                    <span>3. Lithology & Perforation</span>
+                    <label style="margin:0; font-size:10px; color:var(--primary); cursor:pointer;" onclick="event.stopPropagation()"><input type="checkbox" id="showLitho" checked onchange="AppController.render()"> Show</label>
+                </div>
+                <div class="folder-content" style="padding: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span style="font-size: 10px; font-weight: 800; color: var(--danger);">PERFORATION ZONES</span>
+                        <button class="btn btn-danger btn-xs" onclick="TableManager.addRow('perf')">➕ Add Perf</button>
+                    </div>
+                    <table class="item-table" style="margin-bottom:14px; border: 1px solid var(--danger);">
+                        <thead><tr style="background:#fee2e2;"><th>Top (m)</th><th>Bottom (m)</th><th style="width:25px;">X</th></tr></thead>
+                        <tbody id="perf-tbody"></tbody>
+                    </table>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+                        <span style="font-weight: 800; font-size: 11px; color: var(--accent);">LITHOLOGY / FORMATIONS</span>
+                        <button class="btn btn-primary btn-xs" onclick="TableManager.addRow('litho')">➕ Add Litho</button>
+                    </div>
+                    <table class="item-table">
+                        <thead><tr style="background:#e0f2fe;"><th>Top (m)</th><th>Bottom (m)</th><th>Formation Name</th><th style="width:25px;">X</th></tr></thead>
+                        <tbody id="litho-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-4">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)"><span>4. Packer & Tail Pipe Assembly</span></div>
+                <div class="folder-content" style="padding: 10px;">
+                    <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;"><button class="btn btn-warning btn-xs" onclick="TableManager.addRow('bps')">➕ Add Plug</button></div>
+                    
+                    <table class="item-table" id="bp-table" style="display:none; margin-bottom:14px; border: 1px solid #facc15;">
+                        <thead>
+                            <tr style="background:#fef08a;"><th colspan="9">PLUGS (Bridge/Cement)</th></tr>
+                            <tr><th style="width:25px;">Sl.</th><th>Type</th><th>Size</th><th>Top</th><th>Btm</th><th title="Visual Scale Multiplier" style="width:40px;">Scale</th><th title="Scale Direction Origin" style="width:120px;">Origin</th><th>Clr</th><th>X</th></tr>
+                        </thead>
+                        <tbody id="bp-tbody"></tbody>
+                    </table>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+                        <span style="font-weight: 800; font-size: 11px; color: var(--accent);">TAIL PIPE TOOLS</span>
+                        <button class="btn btn-success btn-xs" onclick="TableManager.addRow('packer')">➕ Add Tool</button>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table class="item-table" style="min-width: 720px;">
+                            <thead><tr><th style="width:25px;">Sl.</th><th style="width:20px;">C</th><th style="width:110px;">Name</th><th>Desc.</th><th style="width:50px;">Top</th><th style="width:50px;">Btm</th><th style="width:30px;">OD</th><th style="width:30px;">ID</th><th style="width:40px;" title="Scale Multiplier">Scale</th><th style="width:120px;" title="Scale Direction">Origin</th><th style="width:20px;">X</th></tr></thead>
+                            <tbody id="packer-items-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-5">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)">
+                    <span>5. Well Testing</span>
+                    <label style="margin:0; font-size:10px; color:var(--primary); cursor:pointer;" onclick="event.stopPropagation()"><input type="checkbox" id="showTest" checked onchange="AppController.render()"> Show</label>
+                </div>
+                <div class="folder-content">
+                    <div class="grid-2"><div class="form-group"><label>Choke Size</label><input type="text" id="testChoke" oninput="AppController.render()"></div><div class="form-group"><label>Flow Rate (mmscfd)</label><input type="text" id="testFlowRate" oninput="AppController.render()"></div></div>
+                    <div class="grid-2"><div class="form-group"><label>Flowing Pres (psi)</label><input type="text" id="testFlowPres" oninput="AppController.render()"></div><div class="form-group"><label>BHP (psi)</label><input type="text" id="testBhp" oninput="AppController.render()"></div></div>
+                    
+                    <div style="border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 10px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <span style="font-weight: 800; font-size: 10px; color: var(--accent);">CUSTOM TESTING PARAMS</span>
+                            <button class="btn btn-secondary btn-xs" onclick="DynamicFields.add('f5')">➕ Add Field</button>
+                        </div>
+                        <div id="f5-custom-fields"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-6">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)"><span>6. Completion String Elements</span></div>
+                <div class="folder-content" style="padding: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span style="font-weight: 800; font-size: 11px; color: var(--accent);">STRING ELEMENTS</span>
+                        <button class="btn btn-primary btn-xs" onclick="TableManager.addRow('string')">➕ Add Element</button>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table class="item-table" style="min-width: 720px;">
+                            <thead><tr><th style="width:25px;">Sl.</th><th style="width:20px;">C</th><th style="width:110px;">Name</th><th>Desc.</th><th style="width:50px;">Top</th><th style="width:50px;">Btm</th><th style="width:30px;">OD</th><th style="width:30px;">ID</th><th style="width:40px;" title="Scale Multiplier">Scale</th><th style="width:120px;" title="Scale Direction">Origin</th><th style="width:20px;">X</th></tr></thead>
+                            <tbody id="input-items-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="folder" id="folder-7">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)"><span>7. Diagram Indicators (Labels)</span></div>
+                <div class="folder-content">
+                    <div style="font-size:10.5px; margin-bottom:8px; color:#475569;">Select tools to indicate on the diagram:</div>
+                    <div id="indicator-list" class="grid-2" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; max-height: 200px; overflow-y: auto;"></div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-8">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#fce7f3; color:#be185d;"><span>8. Print Styling & Layout Options (40 Styles)</span></div>
+                <div class="folder-content">
+                    <div class="grid-2" style="margin-bottom: 10px;">
+                        <div class="form-group"><label>Header Color</label><input type="color" id="colHeadBg" value="#f1f5f9" onchange="UIHelper.updateStyles()"></div>
+                        <div class="form-group"><label>Header Text</label><input type="color" id="colHeadTxt" value="#334155" onchange="UIHelper.updateStyles()"></div>
+                    </div>
+                    <div class="grid-2" style="margin-bottom: 10px;">
+                        <div class="form-group"><label>Section Title Bg</label><input type="color" id="colSecBg" value="#0f172a" onchange="UIHelper.updateStyles()"></div>
+                        <div class="form-group"><label>Table Border</label><input type="color" id="colBorder" value="#cbd5e1" onchange="UIHelper.updateStyles()"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Page Layout Style (Select up to 40 Themes)</label>
+                        <select id="layoutStyle" onchange="UIHelper.updateStyles()" style="font-weight: 600; color: #be185d; padding: 10px; border: 2px solid #be185d;">
+                            <optgroup label="Standard & Clean">
+                                <option value="standard">1. Standard Borders</option>
+                                <option value="modern">2. Modern Minimalist</option>
+                                <option value="classic_pro">3. Classic Professional</option>
+                                <option value="academic_journal">4. Academic Journal</option>
+                                <option value="corporate_trust">5. Corporate Trust</option>
+                            </optgroup>
+                            <optgroup label="Creative & Vibrant">
+                                <option value="neo_brutalism" style="font-weight:bold;">🚀 6. Neo Brutalism (Bold & Contrast)</option>
+                                <option value="glassmorphism" style="font-weight:bold;">🚀 7. Glassmorphism (Frosted Glass)</option>
+                                <option value="ruby_elegant">8. Ruby Elegant</option>
+                                <option value="emerald_eco">9. Emerald Eco</option>
+                                <option value="arctic_frost">10. Arctic Frost</option>
+                                <option value="desert_sand">11. Desert Sand</option>
+                            </optgroup>
+                            <optgroup label="Dark & Tech Modes">
+                                <option value="ultra_pro_dash" style="font-weight:bold;">🚀 12. Ultra Pro Dashboard</option>
+                                <option value="tech_hologram" style="font-weight:bold;">🚀 13. Tech Holographic</option>
+                                <option value="blueprint_print" style="font-weight:bold;">🚀 14. Blueprint Print</option>
+                                <option value="cyber_punk" style="font-weight:bold;">🚀 15. Cyberpunk Neon</option>
+                                <option value="velvet_dark">16. Velvet Dark</option>
+                            </optgroup>
+                            <optgroup label="Previously Added (10 Themes)">
+                                <option value="ocean_breeze">🚀 17. Ocean Breeze</option>
+                                <option value="synthwave">🚀 18. Synthwave Neon</option>
+                                <option value="minimal_dark">🚀 19. Minimalist Dark</option>
+                                <option value="neon_nights">🚀 20. Neon Nights</option>
+                                <option value="industrial_raw">🚀 21. Industrial Raw</option>
+                                <option value="retro_vintage">🚀 22. Retro Vintage</option>
+                                <option value="forest_canopy">🚀 23. Forest Canopy</option>
+                                <option value="sunset_glow">🚀 24. Sunset Glow</option>
+                                <option value="high_contrast">🚀 25. High Contrast Black & White</option>
+                                <option value="pastel_dream">🚀 26. Pastel Dream</option>
+                            </optgroup>
+                            <optgroup label="2D Premium (New - 10 Themes)">
+                                <option value="theme_flat_ui" style="font-weight:bold;">🌟 27. Flat UI Pro</option>
+                                <option value="theme_material" style="font-weight:bold;">🌟 28. Material Design</option>
+                                <option value="theme_nordic" style="font-weight:bold;">🌟 29. Nordic Minimal</option>
+                                <option value="theme_tokyo" style="font-weight:bold;">🌟 30. Tokyo Night</option>
+                                <option value="theme_solarized" style="font-weight:bold;">🌟 31. Solarized Light</option>
+                                <option value="theme_dracula" style="font-weight:bold;">🌟 32. Dracula Theme</option>
+                                <option value="theme_monokai" style="font-weight:bold;">🌟 33. Monokai Pro</option>
+                                <option value="theme_github" style="font-weight:bold;">🌟 34. GitHub Dark</option>
+                                <option value="theme_slack" style="font-weight:bold;">🌟 35. Slack Corporate</option>
+                                <option value="theme_notion" style="font-weight:bold;">🌟 36. Notion Style Minimal</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-9">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#dcfce7; color:#166534;"><span>9. Custom Overlay / External Diagram</span></div>
+                <div class="folder-content">
+                    <p style="font-size:10px; color:#64748b; margin-bottom:10px;">Upload an externally generated diagram or image (PNG, JPG, SVG) to overlay onto the wellbore.</p>
+                    <div class="form-group">
+                        <label>Upload Diagram Overlay</label>
+                        <input type="file" id="externalDiagramInput" accept="image/*, .svg" onchange="ExternalOverlay.handleUpload(this)" style="background: white; border: 1px dashed #16a34a; padding: 10px;">
+                    </div>
+                    <div style="display: flex; gap: 10px; margin-top: 10px;">
+                        <button class="btn btn-warning btn-xs" onclick="ExternalOverlay.clear()">🗑️ Clear Overlay</button>
+                        <button class="btn btn-secondary btn-xs" onclick="ExternalOverlay.resetTransform()">🔄 Reset Size/Pos</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-10">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#e0e7ff; color:#4338ca;"><span>10. Diagram Environment & Visuals (30+)</span></div>
+                <div class="folder-content">
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Wellbore Width Scale</label>
+                            <input type="number" id="boreWidth" value="1.0" step="any" min="0.1" max="1000" onchange="AppController.render()">
+                        </div>
+                        <div class="form-group">
+                            <label>Background Theme</label>
+                            <select id="bgTheme" onchange="AppController.render()" style="border: 2px solid #4338ca; padding: 6px;">
+                                <option value="none">Clean White (Standard)</option>
+                                <option value="blueprint">Blueprint (Dark Blue)</option>
+                                <option value="dark_mode">Midnight Dark</option>
+                                <option value="grid_light">Light Engineering Grid</option>
+                                <option value="hex_tech">Hexagon Tech Array</option>
+                                <option value="radial_light">Radial Gradient Light</option>
+                                <option value="radial_dark">Radial Gradient Dark</option>
+                                <option value="deep_ocean">Deep Ocean Blue</option>
+                                <option value="space_dark">Space Void Black</option>
+                                <option value="slate_gray">Industrial Slate Gray</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group" style="margin-top: 10px;">
+                        <label>Wellbore Render Style</label>
+                        <select id="casingRenderStyle" onchange="AppController.render()" style="border: 2px solid #4338ca; padding: 6px; font-weight: bold;">
+                            <option value="standard">1. Standard (Flat & Clean)</option>
+                            <option value="premium_steel">🚀 2. Premium Steel Cylinder</option>
+                            <option value="glass">🚀 3. Transparent Glass / X-Ray</option>
+                            <option value="matte_plastic">4. Matte Plastic (No Shine)</option>
+                            <option value="glowing_neon">🚀 5. Glowing Neon Wireframe</option>
+                            <option value="xray_wireframe">6. X-Ray Dashed Outline</option>
+                            <option value="rusty_metal">🚀 7. Rusty Weathered Metal</option>
+                            <option value="chrome_polished">8. Chrome Polished Silver</option>
+                            <option value="golden_brass">9. Golden Brass / Bronze</option>
+                            <option value="carbon_fiber">🚀 10. Carbon Fiber Texture</option>
+                            <optgroup label="2D Premium Quality (New)">
+                                <option value="flat_vector" style="font-weight:bold;">🌟 11. Flat Vector (Bold Lines)</option>
+                                <option value="blueprint_2d" style="font-weight:bold;">🌟 12. Blueprint 2D Sketch</option>
+                                <option value="comic_cel_shaded" style="font-weight:bold;">🌟 13. Comic Cel-Shaded</option>
+                                <option value="minimalist_stroke" style="font-weight:bold;">🌟 14. Minimalist Stroke</option>
+                                <option value="duotone_ink" style="font-weight:bold;">🌟 15. Duotone Ink Print</option>
+                                <option value="monochrome_flat" style="font-weight:bold;">🌟 16. Monochrome Flat</option>
+                                <option value="retro_8bit" style="font-weight:bold;">🌟 17. Retro 8-Bit Line</option>
+                                <option value="pastel_matte" style="font-weight:bold;">🌟 18. Pastel Matte Flat</option>
+                                <option value="neon_flat" style="font-weight:bold;">🌟 19. Neon Flat Vectors</option>
+                                <option value="chalkboard_2d" style="font-weight:bold;">🌟 20. Chalkboard 2D</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-13">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#f3e8ff; color:#7e22ce;"><span>13. Depth/Length & Width Scaling (Dynamic Stretching)</span></div>
+                <div class="folder-content" style="padding: 10px;">
+                    <p style="font-size:10px; color:#64748b; margin-bottom:10px;">এই চার্টগুলো ব্যবহার করে আপনি নির্দিষ্ট গভীরতার (Depth) অংশটুকুর ভিজ্যুয়াল Length বাড়াতে বা কমাতে পারবেন, যা মূল ডেটার কোন পরিবর্তন করবে না।</p>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px dashed #cbd5e1; padding-bottom: 10px;">
+                        <span style="font-weight: 800; font-size: 11px; color: #7e22ce;">ENLARGE WIDTH OF WHOLE DIAGRAM (GLOBAL)</span>
+                        <div style="display:flex; align-items:center; gap:5px;">
+                            <label style="font-size:9px; font-weight:bold; color:#7e22ce; margin:0;">Multiplier (e.g. 100):</label>
+                            <input type="number" id="globalWidthScale" value="1.0" step="any" min="0.1" max="1000" onchange="AppController.render()" style="width: 90px; padding: 4px; font-size: 11px; border: 2px solid #7e22ce; border-radius: 4px; text-align: center; font-weight:bold;">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; margin-top: 10px;">
+                        <span style="font-weight: 800; font-size: 11px; color: var(--success);">ENLARGE LENGTH (Y-AXIS) OF DIAGRAM</span>
+                        <button class="btn btn-success btn-xs" onclick="TableManager.addRow('enlarge')">➕ Add Enlarge</button>
+                    </div>
+                    <table class="item-table" style="margin-bottom:14px; border: 1px solid var(--success);">
+                        <thead><tr style="background:#dcfce7;"><th>From (m)</th><th>To (m)</th><th title="Scale multiplier (e.g. 5 for 5x bigger)" style="width: 100px;">Scale (Multiplier)</th><th style="width:25px;">X</th></tr></thead>
+                        <tbody id="enlarge-tbody"></tbody>
+                    </table>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+                        <span style="font-weight: 800; font-size: 11px; color: var(--danger);">COMPRESS LENGTH (Y-AXIS) OF DIAGRAM</span>
+                        <button class="btn btn-danger btn-xs" onclick="TableManager.addRow('compress')">➕ Add Compress</button>
+                    </div>
+                    <table class="item-table" style="border: 1px solid var(--danger);">
+                        <thead><tr style="background:#fee2e2;"><th>From (m)</th><th>To (m)</th><th title="Scale multiplier (e.g. 0.5 for half size)" style="width: 100px;">Scale (Multiplier)</th><th style="width:25px;">X</th></tr></thead>
+                        <tbody id="compress-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-14">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#ffedd5; color:#c2410c;"><span>14. Casing & Wellbore Geometry Profile (40 Styles)</span></div>
+                <div class="folder-content">
+                    <p style="font-size:10px; color:#64748b; margin-bottom:8px;">সিলেক্ট করে ক্যাসিংয়ের আকৃতি (Structural Profile) পরিবর্তন করুন।</p>
+                    <div class="form-group">
+                        <label>Casing Structural Geometry</label>
+                        <select id="casingGeometry" onchange="AppController.render()" style="font-weight: bold; color: #c2410c; border: 2px solid #c2410c; padding: 10px;">
+                            <option value="standard">Standard Straight Pipe</option>
+                            <option value="tapered_shoe" style="font-weight:bold;">🚀 1. Tapered Shoe (Inward Angled Bottom)</option>
+                            <option value="stepped_profile" style="font-weight:bold;">🚀 2. Stepped Profile (Multi-thickness)</option>
+                            <option value="bell_housing" style="font-weight:bold;">🚀 3. Bell Housing (Flared Bottom)</option>
+                            <option value="expandable_bulge" style="font-weight:bold;">🚀 4. Expandable Bulge (Curved Center)</option>
+                            <option value="fluted_edges" style="font-weight:bold;">🚀 5. Fluted Edges (Vertical Notches)</option>
+                            <option value="ribbed_exterior" style="font-weight:bold;">🚀 6. Ribbed Exterior (Horizontal Grooves)</option>
+                            <option value="threaded_collar" style="font-weight:bold;">🚀 7. Threaded Joint Collar (Thick rings)</option>
+                            <option value="corrugated_wall" style="font-weight:bold;">🚀 8. Corrugated Wall (Wavy Profile)</option>
+                            <option value="telescopic" style="font-weight:bold;">🚀 9. Telescopic (Overlapping Segments)</option>
+                            <option value="micro_annulus" style="font-weight:bold;">🚀 10. Micro-Annulus (Double Walled Gap)</option>
+                            <option value="spiral_grooved" style="font-weight:bold;">🚀 11. Spiral Grooved (Diagonal Lines)</option>
+                            <option value="helical_ribbed" style="font-weight:bold;">🚀 12. Helical Ribbed (Thick Spiral Armor)</option>
+                            <option value="bullet_nose" style="font-weight:bold;">🚀 13. Bullet Nose (Rounded Bottom)</option>
+                            <option value="conical_taper" style="font-weight:bold;">🚀 14. Conical Taper (Gradual Thinning)</option>
+                            <option value="dual_concentric" style="font-weight:bold;">🚀 15. Dual Concentric (Pipe within Pipe)</option>
+                            <option value="under_reamed" style="font-weight:bold;">🚀 16. Under-reamed Cavity (Wide Rock Hole)</option>
+                            <option value="overlapped_splice" style="font-weight:bold;">🚀 17. Overlapped Splice (Offset Joints)</option>
+                            <option value="welded_seam" style="font-weight:bold;">🚀 18. Welded Seam (Vertical Center Line)</option>
+                            <option value="segmented_armor" style="font-weight:bold;">🚀 19. Segmented Armor (Blocky Grid)</option>
+                            <optgroup label="Previously Added (10 Styles)">
+                                <option value="diamond_pattern" style="font-weight:bold;">🚀 20. Diamond Pattern</option>
+                                <option value="zigzag_grooves" style="font-weight:bold;">🚀 21. Zigzag Grooves</option>
+                                <option value="dimpled_surface" style="font-weight:bold;">🚀 22. Dimpled Surface</option>
+                                <option value="perforated_mesh" style="font-weight:bold;">🚀 23. Perforated Mesh</option>
+                                <option value="honeycomb_mesh" style="font-weight:bold;">🚀 24. Honeycomb Mesh</option>
+                                <option value="braided_wire" style="font-weight:bold;">🚀 25. Braided Wire</option>
+                                <option value="scaled_armor" style="font-weight:bold;">🚀 26. Scaled Armor</option>
+                                <option value="twisted_rope" style="font-weight:bold;">🚀 27. Twisted Rope</option>
+                                <option value="bamboo_joints" style="font-weight:bold;">🚀 28. Bamboo Joints</option>
+                                <option value="gear_teeth" style="font-weight:bold;">🚀 29. Gear Teeth</option>
+                            </optgroup>
+                            <optgroup label="2D Premium Shapes (New - 10 Styles)">
+                                <option value="barrel_2d" style="font-weight:bold;">🌟 30. Barrel Shape (2D)</option>
+                                <option value="hourglass_2d" style="font-weight:bold;">🌟 31. Hourglass Cut (2D)</option>
+                                <option value="bulging_joints_2d" style="font-weight:bold;">🌟 32. Bulging Joints (2D)</option>
+                                <option value="notched_sides_2d" style="font-weight:bold;">🌟 33. Notched Sides (2D)</option>
+                                <option value="diamond_profile_2d" style="font-weight:bold;">🌟 34. Diamond Core (2D)</option>
+                                <option value="chevron_stripes_2d" style="font-weight:bold;">🌟 35. Chevron Texture (2D)</option>
+                                <option value="brick_pattern_2d" style="font-weight:bold;">🌟 36. Brick Pattern (2D)</option>
+                                <option value="wave_pattern_2d" style="font-weight:bold;">🌟 37. Sine Wave Texture (2D)</option>
+                                <option value="crosshatch_2d" style="font-weight:bold;">🌟 38. Crosshatch Grid (2D)</option>
+                                <option value="stippled_dots_2d" style="font-weight:bold;">🌟 39. Stippled Dots (2D)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder active" id="folder-15">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#fef9c3; color:#a16207;"><span>15. Advanced Downhole Tools Shapes (50+)</span></div>
+                <div class="folder-content">
+                    <p style="font-size:10px; color:#64748b; margin-bottom:8px;">String Components এবং Tail Pipe Tool-গুলোর আকৃতি (Shape) ও ডিজাইন পরিবর্তন করুন।</p>
+                    <div class="form-group">
+                        <label>Tool Components Global Shape Style</label>
+                        <select id="toolShapeStyle" onchange="AppController.render()" style="font-weight: bold; color: #a16207; border: 2px solid #a16207; padding: 10px;">
+                            <optgroup label="Basic & Classic">
+                                <option value="standard">1. Standard Flat</option>
+                                <option value="classic_beveled">2. Classic Beveled (3D Borders)</option>
+                                <option value="modern_rounded">3. Modern Rounded Edges</option>
+                                <option value="matte_stealth">4. Matte Stealth Block</option>
+                            </optgroup>
+                            <optgroup label="Geometric Profiling">
+                                <option value="hexagonal">🚀 5. Hexagonal Profile</option>
+                                <option value="stepped_dia">🚀 6. Stepped Diameter</option>
+                                <option value="tapered_ends">🚀 7. Tapered Ends (Spindle)</option>
+                                <option value="bullet_aero">🚀 8. Bullet Aerodynamic</option>
+                                <option value="hourglass_contour">🚀 9. Hourglass Contour</option>
+                                <option value="bulbous_nodes">🚀 10. Bulbous Convex Nodes</option>
+                                <option value="concave_indent">11. Concave Indent</option>
+                                <option value="diamond_cut">12. Diamond Cut Edges</option>
+                            </optgroup>
+                            <optgroup label="Surface & Textures">
+                                <option value="ribbed_structure">🚀 13. Ribbed Structure</option>
+                                <option value="spiraled_grooves">🚀 14. Spiraled Grooves</option>
+                                <option value="fluted_core">🚀 15. Fluted Core</option>
+                                <option value="corrugated_body">16. Corrugated Body</option>
+                                <option value="knurled_grip">🚀 17. Knurled Grip Texture</option>
+                                <option value="slotted_perf">🚀 18. Slotted Perforation</option>
+                                <option value="layered_armor">19. Layered Armor Plates</option>
+                                <option value="segmented_blocks">20. Segmented Blocks</option>
+                                <option value="twisted_helix">21. Twisted Helix</option>
+                            </optgroup>
+                            <optgroup label="Advanced Ultra Pro / 3D">
+                                <option value="ultra_3d_modern" style="font-weight:bold; color:red;">🌟 22. 3D Ultra Modern Extruded</option>
+                                <option value="ultra_pro_cyl" style="font-weight:bold; color:red;">🌟 23. Ultra Pro Cylindrical</option>
+                                <option value="metallic_chrome" style="font-weight:bold; color:red;">🌟 24. Metallic Chrome Shine</option>
+                                <option value="glowing_plasma" style="font-weight:bold; color:red;">🌟 25. Glowing Plasma Core</option>
+                                <option value="glass_transparent">26. Glass Transparent Core</option>
+                                <option value="skeleton_wire">27. Skeleton Wireframe</option>
+                                <option value="expandable_fins">28. Expandable Side Fins</option>
+                            </optgroup>
+                            <optgroup label="Previously Added (15 Styles)">
+                                <option value="beveled_cylinder">🚀 29. Beveled Cylinder</option>
+                                <option value="spiked_collar">🚀 30. Spiked Collar</option>
+                                <option value="wave_contour">🚀 31. Wave Contour</option>
+                                <option value="asymmetric_cut">🚀 32. Asymmetric Cut</option>
+                                <option value="champagne_flute">🚀 33. Champagne Flute</option>
+                                <option value="stacked_discs">🚀 34. Stacked Discs</option>
+                                <option value="corkscrew_helix">🚀 35. Corkscrew Helix</option>
+                                <option value="glowing_rings">🚀 36. Glowing Rings</option>
+                                <option value="holographic_mesh">🚀 37. Holographic Mesh</option>
+                                <option value="crystal_prism">🚀 38. Crystal Prism</option>
+                                <option value="molten_core">🚀 39. Molten Core</option>
+                                <option value="frosted_acrylic">🚀 40. Frosted Acrylic</option>
+                                <option value="brushed_titanium">🚀 41. Brushed Titanium</option>
+                                <option value="rusty_iron">🚀 42. Rusty Iron</option>
+                                <option value="ceramic_coated">🚀 43. Ceramic Coated</option>
+                            </optgroup>
+                            <optgroup label="2D Premium Tools (New - 10 Styles)">
+                                <option value="flat_diamond_2d" style="font-weight:bold;">🌟 44. Flat Diamond Vector</option>
+                                <option value="chamfered_flat_2d" style="font-weight:bold;">🌟 45. Chamfered Flat 2D</option>
+                                <option value="ribbon_cut_2d" style="font-weight:bold;">🌟 46. Ribbon Cut Bottom</option>
+                                <option value="shield_shape_2d" style="font-weight:bold;">🌟 47. Shield Profile 2D</option>
+                                <option value="banner_flat_2d" style="font-weight:bold;">🌟 48. Banner Profile 2D</option>
+                                <option value="arrowhead_2d" style="font-weight:bold;">🌟 49. Arrowhead Tip 2D</option>
+                                <option value="octagon_flat_2d" style="font-weight:bold;">🌟 50. Octagonal Flat</option>
+                                <option value="pill_flat_2d" style="font-weight:bold;">🌟 51. Pill Capsule 2D</option>
+                                <option value="trapezoid_2d" style="font-weight:bold;">🌟 52. Trapezoid Stack 2D</option>
+                                <option value="puzzle_2d" style="font-weight:bold;">🌟 53. Puzzle Joint 2D</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-17">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#ccfbf1; color:#0f766e;">
+                    <span>17. Specialized Casing Shoe & Thin-Line Profiles</span>
+                </div>
+                <div class="folder-content">
+                    <p style="font-size:10px; color:#64748b; margin-bottom:8px;">কেসিং সু (Casing Shoe) এর আকৃতি এবং কেসিং লাইনের পুরুত্ব (Thin lines) পরিবর্তন করুন।</p>
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Casing Shoe Shape</label>
+                            <select id="casingShoeStyle" onchange="AppController.render()" style="font-weight: bold; color: #0f766e; border: 2px solid #0f766e; padding: 10px;">
+                                <option value="standard">1. Standard Pointed</option>
+                                <option value="sharp_point" style="font-weight:bold;">🌟 2. Sharp Point Base</option>
+                                <option value="rounded_nose" style="font-weight:bold;">🌟 3. Rounded Convex Nose</option>
+                                <option value="flat_bottom" style="font-weight:bold;">🌟 4. Flat Bottom Plate</option>
+                                <option value="stepped_shoe" style="font-weight:bold;">🌟 5. Stepped / Tiered Shoe</option>
+                                <option value="concave_bit" style="font-weight:bold;">🌟 6. Concave Drill Bit</option>
+                                <option value="bullet_shoe" style="font-weight:bold;">🌟 7. Bullet Nosed Shoe</option>
+                                <option value="sawtooth_shoe" style="font-weight:bold;">🌟 8. Sawtooth / Milled Shoe</option>
+                                <option value="diamond_tip" style="font-weight:bold;">🌟 9. Diamond Tip Precision</option>
+                                <option value="flared_shoe" style="font-weight:bold;">🌟 10. Flared Outward Shoe</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Thin-Line Casing Config</label>
+                            <select id="thinLineConfig" onchange="AppController.render()" style="font-weight: bold; color: #0f766e; border: 2px solid #0f766e; padding: 10px;">
+                                <option value="default">1. Default Standard Thickness</option>
+                                <option value="thin_0.5" style="font-weight:bold;">🌟 2. Ultra Thin (0.5px)</option>
+                                <option value="thin_0.25" style="font-weight:bold;">🌟 3. Hairline Minimal (0.25px)</option>
+                                <option value="thin_dashed" style="font-weight:bold;">🌟 4. Thin Dashed Stroke</option>
+                                <option value="thin_dotted" style="font-weight:bold;">🌟 5. Fine Dotted Line</option>
+                                <option value="wireframe_minimal" style="font-weight:bold;">🌟 6. Elegant Wireframe (Clear)</option>
+                                <option value="hairline_neon" style="font-weight:bold;">🌟 7. Hairline Neon Glow</option>
+                                <option value="fine_art_blueprint" style="font-weight:bold;">🌟 8. Fine Art Blueprint</option>
+                                <option value="crisp_dual" style="font-weight:bold;">🌟 9. Crisp Dual Line</option>
+                                <option value="ghosted_faded" style="font-weight:bold;">🌟 10. Ghosted / Faded Line (Op. 0.3)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="folder" id="folder-16">
+                <div class="folder-header" onclick="UIHelper.toggleFolder(this)" style="background:#e0f2fe; color:#0369a1;">
+                    <span>18. Custom Page Layout & Print Control</span>
+                </div>
+                <div class="folder-content">
+                    <p style="font-size:10px; color:#64748b; margin-bottom:10px;">Select which sections to show or hide before printing the final layout.</p>
+                    <div class="grid-2">
+                        <label style="cursor:pointer; font-size:11px; font-weight:bold;"><input type="checkbox" id="shwGen" checked onchange="AppController.render()"> General Info Table</label>
+                        <label style="cursor:pointer; font-size:11px; font-weight:bold;"><input type="checkbox" id="shwCsg" checked onchange="AppController.render()"> Casing Config Table</label>
+                        <label style="cursor:pointer; font-size:11px; font-weight:bold;"><input type="checkbox" id="shwTub" checked onchange="AppController.render()"> Prod. Tubing Table</label>
+                        <label style="cursor:pointer; font-size:11px; font-weight:bold;"><input type="checkbox" id="shwLit" checked onchange="AppController.render()"> Lithology & Perf</label>
+                        <label style="cursor:pointer; font-size:11px; font-weight:bold;"><input type="checkbox" id="shwTst" checked onchange="AppController.render()"> Well Testing</label>
+                        <label style="cursor:pointer; font-size:11px; font-weight:bold;"><input type="checkbox" id="shwStr" checked onchange="AppController.render()"> String Elements</label>
+                        <label style="cursor:pointer; font-size:11px; font-weight:bold;"><input type="checkbox" id="shwPac" checked onchange="AppController.render()"> Packer Assembly</label>
+                    </div>
+                </div>
+            </div>
+
+            </div>
+
+        <div class="output-panel" id="print-sheet">
+            
+            <div style="display:flex; flex-direction:column; gap:4px; z-index:10; position:relative;">
+                
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 3px solid var(--primary); padding-bottom: 10px; margin-bottom: 12px;">
+                    <img id="outLogoLeft" style="max-height: 50px; max-width: 90px; display: none;">
+                    <div style="text-align: center; flex-grow:1;">
+                        <h1 style="font-size: 20px; color: var(--primary); text-transform: uppercase; margin-bottom:8px; font-weight: 900; letter-spacing: 1px;">Well Completion Profile</h1>
+                        <div class="header-info-bar" style="font-size:10px; font-weight:800; display:flex; justify-content:center; gap:20px; color: #475569;">
+                            <span>FIELD: <span id="outFieldName">---</span></span>
+                            <span>WELL: <span id="outWellNo">---</span></span>
+                            <span>DATE: <span id="lblDate">---</span></span>
+                        </div>
+                    </div>
+                    <img id="outLogoRight" style="max-height: 50px; max-width: 90px; display: none;">
+                </div>
+
+                <div id="wrap-gen">
+                    <table class="report-table" id="out-general-table">
+                        <tr><th>Customer</th><td><span id="outCustName">---</span></td><th>Rig Name</th><td><span id="outRigName">---</span> (Floor: <span id="outRigFloor">---</span>m)</td></tr>
+                        <tr><th>Trajectory</th><td><span id="outTraj">---</span></td><th>KOP</th><td><span id="outKop">---</span></td></tr>
+                        <tr><th>Spud Date</th><td><span id="outSpud">---</span></td><th>Completion Date</th><td><span id="outComp">---</span></td></tr>
+                        <tr><th>Depth</th><td colspan="3">TVD: <span id="outTVD">---</span> m<span id="outMDWrap"> | MD: <span id="outMD">---</span> m</span></td></tr>
+                    </table>
+                </div>
+
+                <div id="wrap-csg">
+                    <div class="report-section-title">Casing Configuration</div>
+                    <table class="report-table" id="out-casing-table">
+                        <thead><tr><th>Casing Type</th><th>Depth (m)</th><th>Weight</th><th>Grade</th><th>Thread</th></tr></thead>
+                        <tbody id="out-casing-tbody"></tbody>
+                    </table>
+                </div>
+
+                <div id="wrap-tub">
+                    <div class="report-section-title">Production Tubing Details</div>
+                    <table class="report-table" id="out-tubing-table">
+                        <thead><tr><th>Size (inch)</th><th>Btm Depth (m)</th><th>Weight</th><th>Grade</th><th>Thread</th></tr></thead>
+                        <tbody id="out-tubing-tbody"></tbody>
+                    </table>
+                </div>
+
+                <div id="out-litho-section">
+                    <div class="report-section-title">Lithology & Perforation Depth</div>
+                    <table class="report-table">
+                        <tr><th>Perforation Zones</th><td style="color:var(--danger); font-weight:bold;" id="outPerf">---</td></tr>
+                        <tr><th>Lithology Zones</th><td id="outLitho">---</td></tr>
+                    </table>
+                </div>
+
+                <div id="out-test-section">
+                    <div class="report-section-title">Well Testing Parameters</div>
+                    <table class="report-table" id="out-test-table">
+                        <tr><th>Choke Size</th><td><span id="outChoke">---</span></td><th>Flow Rate</th><td><span id="outFlow">---</span> mmscfd</td></tr>
+                        <tr><th>Flowing Pressure</th><td><span id="outFP">---</span> psi</td><th>Bottom Hole Pres.</th><td><span id="outBHP">---</span> psi</td></tr>
+                    </table>
+                </div>
+
+                <div id="wrap-str">
+                    <div class="report-section-title">Completion String Elements</div>
+                    <table class="report-table">
+                        <thead><tr><th style="width:20px; text-align:center;">Sl.</th><th style="width:12px; text-align:center;">C</th><th>Item Name</th><th>Remarks/Desc</th><th style="width:35px;">Top(m)</th><th style="width:35px;">Btm(m)</th><th style="width:35px;">Len(m)</th><th style="width:25px;">OD</th><th style="width:25px;">ID</th></tr></thead>
+                        <tbody id="out-tools-tbody"></tbody>
+                    </table>
+                </div>
+                
+                <div id="wrap-pac">
+                    <div class="report-section-title">Packer & Tail Pipe Assembly</div>
+                    <table class="report-table">
+                        <thead><tr><th style="width:20px; text-align:center;">Sl.</th><th style="width:12px; text-align:center;">C</th><th>Item Name</th><th>Remarks/Desc</th><th style="width:35px;">Top(m)</th><th style="width:35px;">Btm(m)</th><th style="width:35px;">Len(m)</th><th style="width:25px;">OD</th><th style="width:25px;">ID</th></tr></thead>
+                        <tbody id="out-packer-tbody"></tbody>
+                    </table>
+                </div>
+
+            </div>
+
+            <div class="schematic-container" style="position: relative;" id="schematic-wrapper">
+                
+                <div class="no-print" style="position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.7); backdrop-filter: blur(4px); padding: 6px 10px; border: 1px dashed var(--accent); border-radius: 6px; font-size: 9px; font-weight: 800; color: var(--primary); z-index: 10; pointer-events: none; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                    🖱️ DRAG TO MOVE &nbsp;|&nbsp; 🖱️+⚙️ SCROLL TO RESIZE
+                </div>
+
+                <svg id="schematic-svg" viewBox="0 0 380 1100" preserveAspectRatio="none">
+                    <defs>
+                        <pattern id="pat-corrugated" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0,5 Q2.5,0 5,5 T10,5" fill="none" stroke="#000" stroke-width="1" opacity="0.3"/></pattern>
+                        <pattern id="pat-spiral" width="20" height="20" patternUnits="userSpaceOnUse"><line x1="-5" y1="25" x2="25" y2="-5" stroke="#000" stroke-width="2" opacity="0.4"/></pattern>
+                        <pattern id="pat-ribbed" width="10" height="10" patternUnits="userSpaceOnUse"><rect x="0" y="4" width="10" height="2" fill="#000" opacity="0.4"/></pattern>
+                        <pattern id="pat-fluted" width="10" height="10" patternUnits="userSpaceOnUse"><rect x="4" y="0" width="2" height="10" fill="#000" opacity="0.4"/></pattern>
+                        <pattern id="pat-segmented" width="20" height="20" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="18" height="18" fill="none" stroke="#000" stroke-width="1" opacity="0.5"/></pattern>
+                        <pattern id="pat-knurled" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M 0 0 L 6 6 M 6 0 L 0 6" stroke="#000" stroke-width="0.5" opacity="0.4"/></pattern>
+                        <pattern id="pat-slotted" width="8" height="15" patternUnits="userSpaceOnUse"><rect x="2" y="3" width="4" height="9" fill="#000" opacity="0.7" rx="2"/></pattern>
+                        <pattern id="pat-layer-armor" width="15" height="15" patternUnits="userSpaceOnUse"><rect x="0" y="0" width="15" height="15" fill="none" stroke="#fff" stroke-width="1" opacity="0.5"/><path d="M 0 15 L 15 0" stroke="#000" stroke-width="2" opacity="0.3"/></pattern>
+                        <pattern id="pat-carbon" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#222"/><path d="M 0 5 L 5 0 L 10 5 L 5 10 Z" fill="#333"/></pattern>
+                        <pattern id="pat-rusty" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="#9a3412"/><circle cx="20" cy="20" r="10" fill="#7c2d12" opacity="0.5"/><circle cx="70" cy="60" r="25" fill="#ea580c" opacity="0.3"/></pattern>
+                        <pattern id="pat-diamond" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M5 0 L10 5 L5 10 L0 5 Z" fill="none" stroke="#000" stroke-width="1" opacity="0.4"/></pattern>
+                        <pattern id="pat-zigzag" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 5 L5 0 L10 5" fill="none" stroke="#000" stroke-width="1" opacity="0.5"/></pattern>
+                        <pattern id="pat-dimpled" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="2" fill="#000" opacity="0.3"/></pattern>
+                        <pattern id="pat-mesh" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="none" stroke="#000" stroke-width="0.5" opacity="0.4"/><circle cx="4" cy="4" r="1.5" fill="#000" opacity="0.3"/></pattern>
+                        <pattern id="pat-honeycomb" width="14" height="24" patternUnits="userSpaceOnUse"><path d="M7 0l7 4v8l-7 4-7-4V4z" fill="none" stroke="#000" stroke-width="1" opacity="0.4"/></pattern>
+                        
+                        <pattern id="pat-brick" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="none"/><path d="M 0 5 L 20 5 M 10 0 L 10 5 M 0 5 L 0 10" stroke="#000" stroke-width="0.5" opacity="0.3"/></pattern>
+                        <pattern id="pat-chevron" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 0 10 L 5 0 L 10 10" fill="none" stroke="#000" stroke-width="1.5" opacity="0.3"/></pattern>
+                        <pattern id="pat-wave2d" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M 0 5 Q 2.5 0 5 5 T 10 5" fill="none" stroke="#000" stroke-width="1" opacity="0.4"/></pattern>
+                        <pattern id="pat-crosshatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M 0 0 L 8 8 M 8 0 L 0 8" fill="none" stroke="#000" stroke-width="0.5" opacity="0.2"/></pattern>
+                        <pattern id="pat-stipple" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.5" fill="#000" opacity="0.3"/><circle cx="3" cy="3" r="0.5" fill="#000" opacity="0.3"/></pattern>
+
+                        <linearGradient id="overlay-3d" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#000" stop-opacity="0.5"/><stop offset="30%" stop-color="#fff" stop-opacity="0.4"/><stop offset="70%" stop-color="#fff" stop-opacity="0.1"/><stop offset="100%" stop-color="#000" stop-opacity="0.6"/></linearGradient>
+                        <linearGradient id="chrome-shine" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#334155"/><stop offset="40%" stop-color="#f8fafc"/><stop offset="50%" stop-color="#94a3b8"/><stop offset="60%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#334155"/></linearGradient>
+                        <linearGradient id="grad-glass" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0284c7" stop-opacity="0.7"/><stop offset="20%" stop-color="#e0f2fe" stop-opacity="0.9"/><stop offset="50%" stop-color="#e0f2fe" stop-opacity="0.2"/><stop offset="80%" stop-color="#e0f2fe" stop-opacity="0.9"/><stop offset="100%" stop-color="#0284c7" stop-opacity="0.7"/></linearGradient>
+                        <linearGradient id="grad-premium-steel" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#1e293b"/><stop offset="15%" stop-color="#94a3b8"/><stop offset="50%" stop-color="#f8fafc"/><stop offset="85%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#1e293b"/></linearGradient>
+                        <linearGradient id="grad-holographic" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fdf4ff" stop-opacity="0.8"/><stop offset="50%" stop-color="#c084fc" stop-opacity="0.5"/><stop offset="100%" stop-color="#818cf8" stop-opacity="0.8"/></linearGradient>
+                        <linearGradient id="grad-molten" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#7c2d12"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient>
+                        <linearGradient id="grad-titanium" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#52525b"/><stop offset="20%" stop-color="#a1a1aa"/><stop offset="50%" stop-color="#d4d4d8"/><stop offset="80%" stop-color="#a1a1aa"/><stop offset="100%" stop-color="#52525b"/></linearGradient>
+
+                        <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000" flood-opacity="0.25"/></filter>
+                        <filter id="neon-glow"><feGaussianBlur stdDeviation="3" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+                        
+                        <pattern id="cement" patternUnits="userSpaceOnUse" width="8" height="8"><rect width="8" height="8" fill="#94a3b8" /><path d="M 2 2 L 3 3 M 6 6 L 7 7 M 2 6 L 3 5" stroke="#64748b" stroke-width="1"/><circle cx="2" cy="2" r="0.5" fill="#334155" /></pattern>
+                    </defs>
+                    <g id="external-diagram-layer"></g>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const $ = id => document.getElementById(id);
+        const val = id => $(id) ? $(id).value : '';
+        const numVal = id => parseFloat(val(id)) || 0;
+
+        const CONFIG = {
+            tailPipeOptions: ["Permanent Packer", "Cement plug", "Bridge plug", "Mill out extention", "Seal bore extention", "Crossover", "Pup joint", "Flow coupling", "'X'Niple", "'R'Niple", "Perforation tube", "Wire line re entry guide", "Other"],
+            stringOpOptions: ["Tubing hanger", "Crossover", "Pup joint", "Flow coupling", "SCSSSV", "Production tube", "SSD", "No go locator", "Seal assembly", "Seal extention", "Mule shoe", "Other"],
+            itemColors: ["#e11d48", "#2563eb", "#16a34a", "#ca8a04", "#9333ea", "#ea580c", "#0d9488", "#4f46e5"],
+            scalePxPerInch: 3,
+            svgConfig: { canvasW: 380, startY: 30, centerX: 190, maxH: 1100 }
+        };
+
+        const AppState = {
+            tubing: [], string: [], packer: [], bps: [], labels: {}, perfs: [], lithos: [], enlargeRules: [], compressRules: [],
+            externalOverlayDataUrl: null,
+            get allTools() { return [...this.string, ...this.packer, ...this.bps.filter(b => b.top !== '' && b.btm !== '')].sort((a, b) => a.sl - b.sl); }
+        };
+
+        const DynamicFields = {
+            f1: [], f5: [],
+            add: (type) => { DynamicFields[type].push({label: '', value: ''}); DynamicFields.renderInputs(type); AppController.render(); },
+            update: (type, idx, key, v) => { DynamicFields[type][idx][key] = v; AppController.render(); },
+            remove: (type, idx) => { DynamicFields[type].splice(idx, 1); DynamicFields.renderInputs(type); AppController.render(); },
+            renderInputs: (type) => {
+                const container = $(`${type}-custom-fields`);
+                container.innerHTML = DynamicFields[type].map((f, i) => `
+                    <div class="grid-6" style="margin-top:6px; grid-template-columns: 1fr 1fr 25px;">
+                        <input type="text" placeholder="Label Name" value="${f.label}" oninput="DynamicFields.update('${type}', ${i}, 'label', this.value)">
+                        <input type="text" placeholder="Value" value="${f.value}" oninput="DynamicFields.update('${type}', ${i}, 'value', this.value)">
+                        <button class="btn-danger btn-xs" onclick="DynamicFields.remove('${type}', ${i})">X</button>
+                    </div>
+                `).join('');
+            }
+        };
+
+        const UIHelper = {
+            toggleFolder: (header) => { header.parentElement.classList.toggle('active'); },
+            toggleWellTypeFields: () => {
+                const isVertical = val('wellType') === 'Vertical';
+                $('mdContainer').style.display = isVertical ? 'none' : 'block';
+                $('outMDWrap').style.display = isVertical ? 'none' : 'inline';
+                document.querySelectorAll('.dev-field').forEach(el => { el.style.display = isVertical ? 'none' : 'block'; });
+            },
+            toggleLithoInput: () => { AppController.render(); },
+            updateStyles: () => {
+                const root = document.documentElement;
+                root.style.setProperty('--rep-head-bg', val('colHeadBg'));
+                root.style.setProperty('--rep-head-txt', val('colHeadTxt'));
+                root.style.setProperty('--rep-section-bg', val('colSecBg'));
+                root.style.setProperty('--rep-border', val('colBorder'));
+                
+                const sheet = $('print-sheet');
+                sheet.className = 'output-panel'; 
+                const layout = val('layoutStyle');
+                if(layout && layout !== 'standard') {
+                    sheet.classList.add(layout);
+                    if(layout === 'modern') sheet.classList.add('modern-layout');
+                }
+            },
+            previewLogo: (side, input) => {
+                if (input.files && input.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = e => { $(side === 'left' ? 'outLogoLeft' : 'outLogoRight').src = e.target.result; $(side === 'left' ? 'outLogoLeft' : 'outLogoRight').style.display = 'block'; }
+                    reader.readAsDataURL(input.files[0]);
+                }
+            },
+            handleDropdownChange: (sel) => {
+                const tr = sel.closest('tr');
+                const otherInp = tr.querySelector('.name-other');
+                otherInp.style.display = sel.value === 'Other' ? 'block' : 'none';
+                if(sel.value === 'Other') otherInp.focus();
+                TableManager.syncData();
+            }
+        };
+
+        const TableManager = {
+            addRow: (type) => {
+                const sl = AppState.allTools.length + 1;
+                let top = 0;
+                
+                if (type === 'tubing') AppState.tubing.push({ size: "3.5", wt: "9.2", gr: "P-110", th: "VAM", depth: "" }); 
+                else if (type === 'string') { 
+                    let prevBtm = AppState.string.length > 0 ? parseFloat(AppState.string[AppState.string.length - 1].btm) : NaN;
+                    top = !isNaN(prevBtm) ? prevBtm : 0;
+                    AppState.string.push(TableManager.createToolObj(sl, top, top + 15, CONFIG.itemColors[AppState.string.length % CONFIG.itemColors.length], "Tubing hanger", "3.5")); 
+                } 
+                else if (type === 'packer') { 
+                    let prevBtm = AppState.packer.length > 0 ? parseFloat(AppState.packer[AppState.packer.length - 1].btm) : NaN;
+                    top = !isNaN(prevBtm) ? prevBtm : 900;
+                    AppState.packer.push(TableManager.createToolObj(sl, top, top + 10, CONFIG.itemColors[(AppState.packer.length + 4) % CONFIG.itemColors.length], AppState.packer.length === 0 ? "Permanent Packer" : "Pup joint", "6.0")); 
+                } 
+                else if (type === 'bps') { 
+                    top = AppState.bps.length > 0 ? (AppState.bps[AppState.bps.length - 1].btm || 0) : 950;
+                    AppState.bps.push({ sl, type: 'Bridge Plug', otherValue:'', size: '7', top, btm: top + 4, color: '#475569', vScale: 1, vOrigin: 'center_s' }); 
+                }
+                else if (type === 'perf') AppState.perfs.push({ top: '', btm: '' });
+                else if (type === 'litho') AppState.lithos.push({ top: '', btm: '', name: '' });
+                else if (type === 'enlarge') AppState.enlargeRules.push({ from: '', to: '', scale: '2' });
+                else if (type === 'compress') AppState.compressRules.push({ from: '', to: '', scale: '0.5' });
+                
+                TableManager.renderInputTables(); TableManager.syncData();
+            },
+
+            createToolObj: (sl, top, btm, color, ddValue, od) => ({ sl, color, ddValue, otherValue: "", desc: "", top, btm, od, id: '2.9', vScale: 1, vOrigin: 'center_s' }),
+            deleteRow: (type, idx) => { AppState[type].splice(idx, 1); TableManager.renderInputTables(); TableManager.syncData(); },
+
+            renderInputTables: () => {
+                $('tubing-tbody').innerHTML = AppState.tubing.map((it, i) => `<tr><td><input type="text" value="${it.size}" oninput="TableManager.syncData()"></td><td><input type="text" value="${it.wt}" oninput="TableManager.syncData()"></td><td><input type="text" value="${it.gr}" list="apiGrades" oninput="TableManager.syncData()"></td><td><input type="text" value="${it.th}" list="apiThreads" oninput="TableManager.syncData()"></td><td><input type="number" step="any" value="${it.depth}" oninput="TableManager.syncData()" placeholder="Depth.."></td><td><button class="btn-danger btn-xs" onclick="TableManager.deleteRow('tubing', ${i})">X</button></td></tr>`).join('');
+                $('perf-tbody').innerHTML = AppState.perfs.map((it, i) => `<tr><td><input type="number" step="any" value="${it.top}" oninput="TableManager.syncData()"></td><td><input type="number" step="any" value="${it.btm}" oninput="TableManager.syncData()"></td><td><button class="btn-danger btn-xs" onclick="TableManager.deleteRow('perfs', ${i})">X</button></td></tr>`).join('');
+                $('litho-tbody').innerHTML = AppState.lithos.map((it, i) => `<tr><td><input type="number" step="any" value="${it.top}" oninput="TableManager.syncData()"></td><td><input type="number" step="any" value="${it.btm}" oninput="TableManager.syncData()"></td><td><input type="text" value="${it.name}" placeholder="e.g. Sandstone" oninput="TableManager.syncData()"></td><td><button class="btn-danger btn-xs" onclick="TableManager.deleteRow('lithos', ${i})">X</button></td></tr>`).join('');
+                
+                // Updated Scale Input Ranges for Enlarge/Compress to support 100+
+                $('enlarge-tbody').innerHTML = AppState.enlargeRules.map((it, i) => `<tr><td><input type="number" step="any" value="${it.from}" oninput="TableManager.syncData()"></td><td><input type="number" step="any" value="${it.to}" oninput="TableManager.syncData()"></td><td><input type="number" step="any" min="0.1" max="1000" value="${it.scale}" oninput="TableManager.syncData()"></td><td><button class="btn-danger btn-xs" onclick="TableManager.deleteRow('enlargeRules', ${i})">X</button></td></tr>`).join('');
+                $('compress-tbody').innerHTML = AppState.compressRules.map((it, i) => `<tr><td><input type="number" step="any" value="${it.from}" oninput="TableManager.syncData()"></td><td><input type="number" step="any" value="${it.to}" oninput="TableManager.syncData()"></td><td><input type="number" step="any" min="0.001" max="1000" value="${it.scale}" oninput="TableManager.syncData()"></td><td><button class="btn-danger btn-xs" onclick="TableManager.deleteRow('compressRules', ${i})">X</button></td></tr>`).join('');
+
+                const getOptions = (arr, sel) => arr.map(op => `<option value="${op}" ${op === sel ? 'selected' : ''}>${op}</option>`).join('');
+                
+                // Advanced OD & ID Calculation for dynamic Highlighting
+                const getValidVals = (arr, key) => arr.map(i => parseFloat(i[key])).filter(v => !isNaN(v));
+                let sOds = getValidVals(AppState.string, 'od'), maxSOd = sOds.length ? Math.max(...sOds) : -1;
+                let sIds = getValidVals(AppState.string, 'id'), minSId = sIds.length ? Math.min(...sIds) : -1;
+                let pOds = getValidVals(AppState.packer, 'od'), maxPOd = pOds.length ? Math.max(...pOds) : -1;
+                let pIds = getValidVals(AppState.packer, 'id'), minPId = pIds.length ? Math.min(...pIds) : -1;
+
+                const buildToolRowHTML = (it, i, type, optionsArr, maxOd, minId) => {
+                    let pOd = parseFloat(it.od), pId = parseFloat(it.id);
+                    let odStyle = (!isNaN(pOd) && pOd === maxOd) ? 'background:#fee2e2; border:1.5px solid red; color:red; font-weight:bold;' : '';
+                    let idStyle = (!isNaN(pId) && pId === minId) ? 'background:#fee2e2; border:1.5px solid red; color:red; font-weight:bold;' : '';
+
+                    return `
+                    <tr>
+                        <td><input type="number" class="sl-inp" value="${it.sl||''}" oninput="TableManager.syncData()"></td>
+                        <td><input type="color" value="${it.color}" onchange="TableManager.syncData()"></td>
+                        <td><select class="name-sel" onchange="UIHelper.handleDropdownChange(this)">${getOptions(optionsArr, it.ddValue)}</select><input type="text" class="name-other" placeholder="Type name..." value="${it.otherValue}" style="display:${it.ddValue==='Other'?'block':'none'}; margin-top:4px;" oninput="TableManager.syncData()"></td>
+                        <td><input type="text" class="desc-inp" value="${it.desc}" oninput="TableManager.syncData()"></td>
+                        <td><input type="number" step="any" class="top-inp" value="${it.top}" oninput="TableManager.syncData()"></td>
+                        <td><input type="number" step="any" class="btm-inp" value="${it.btm}" oninput="TableManager.syncData()"></td>
+                        <td><input type="text" class="od-inp" value="${it.od}" style="${odStyle}" oninput="TableManager.syncData()"></td>
+                        <td><input type="text" class="id-inp" value="${it.id}" style="${idStyle}" oninput="TableManager.syncData()"></td>
+                        <td><input type="number" step="0.1" class="vscale-inp" value="${it.vScale||1}" style="width:100%; text-align:center;" oninput="TableManager.syncData()"></td>
+                        <td>
+                            <select class="vorigin-sel" style="width:100%; font-size:9px; padding:3px;" onchange="TableManager.syncData()">
+                                <option value="top_s" ${it.vOrigin==='top_s' || it.vOrigin==='top' ?'selected':''}>1. top</option>
+                                <option value="btm_s" ${it.vOrigin==='btm_s' || it.vOrigin==='bottom' ?'selected':''}>2. btm</option>
+                                <option value="center_s" ${it.vOrigin==='center_s' || it.vOrigin==='center' ?'selected':''}>5. cen(s)</option>
+                            </select>
+                        </td>
+                        <td><button class="btn-danger btn-xs" onclick="TableManager.deleteRow('${type}', ${i})">X</button></td>
+                    </tr>
+                `};
+
+                $('input-items-tbody').innerHTML = AppState.string.map((it, i) => buildToolRowHTML(it, i, 'string', CONFIG.stringOpOptions, maxSOd, minSId)).join('');
+                $('packer-items-tbody').innerHTML = AppState.packer.map((it, i) => buildToolRowHTML(it, i, 'packer', CONFIG.tailPipeOptions, maxPOd, minPId)).join('');
+                
+                $('bp-table').style.display = AppState.bps.length === 0 ? 'none' : 'table';
+                $('bp-tbody').innerHTML = AppState.bps.map((bp, i) => `<tr>
+                    <td><input type="number" class="sl-inp" value="${bp.sl||''}" oninput="TableManager.syncData()"></td>
+                    <td><select class="plug-type-sel" onchange="UIHelper.handleDropdownChange(this)"><option ${bp.type==='Bridge Plug'?'selected':''}>Bridge Plug</option><option ${bp.type==='Cement Plug'?'selected':''}>Cement Plug</option><option ${bp.type==='Other'?'selected':''}>Other</option></select><input type="text" class="name-other" placeholder="Name..." value="${bp.otherValue||''}" style="display:${bp.type==='Other'?'block':'none'}; margin-top:4px;" oninput="TableManager.syncData()"></td>
+                    <td><input type="text" value="${bp.size}" placeholder="e.g 7" oninput="TableManager.syncData()"></td>
+                    <td><input type="number" step="any" class="top-inp" value="${bp.top}" oninput="TableManager.syncData()"></td>
+                    <td><input type="number" step="any" class="btm-inp" value="${bp.btm}" oninput="TableManager.syncData()"></td>
+                    <td><input type="number" step="0.1" class="vscale-inp" value="${bp.vScale||1}" style="width:100%; text-align:center;" oninput="TableManager.syncData()"></td>
+                    <td><select class="vorigin-sel" style="width:100%; font-size:9px; padding:3px;" onchange="TableManager.syncData()"><option value="center_s">5. cen(s)</option></select></td>
+                    <td><input type="color" value="${bp.color}" onchange="TableManager.syncData()"></td>
+                    <td><button class="btn-danger btn-xs" onclick="TableManager.deleteRow('bps', ${i})">X</button></td>
+                </tr>`).join('');
+            },
+
+            syncData: () => {
+                AppState.tubing = Array.from(document.querySelectorAll('#tubing-tbody tr')).map(tr => {
+                    const inps = tr.querySelectorAll('input'); return { size: inps[0].value, wt: inps[1].value, gr: inps[2].value, th: inps[3].value, depth: inps[4].value };
+                });
+                AppState.perfs = Array.from(document.querySelectorAll('#perf-tbody tr')).map(tr => {
+                    const inps = tr.querySelectorAll('input'); return { top: inps[0].value, btm: inps[1].value };
+                });
+                AppState.lithos = Array.from(document.querySelectorAll('#litho-tbody tr')).map(tr => {
+                    const inps = tr.querySelectorAll('input'); return { top: inps[0].value, btm: inps[1].value, name: inps[2].value };
+                });
+                AppState.enlargeRules = Array.from(document.querySelectorAll('#enlarge-tbody tr')).map(tr => {
+                    const inps = tr.querySelectorAll('input'); return { from: parseFloat(inps[0].value)||0, to: parseFloat(inps[1].value)||0, scale: parseFloat(inps[2].value)||1 };
+                });
+                AppState.compressRules = Array.from(document.querySelectorAll('#compress-tbody tr')).map(tr => {
+                    const inps = tr.querySelectorAll('input'); return { from: parseFloat(inps[0].value)||0, to: parseFloat(inps[1].value)||0, scale: parseFloat(inps[2].value)||1 };
+                });
+                AppState.bps = Array.from(document.querySelectorAll('#bp-tbody tr')).map(tr => {
+                    const textInps = tr.querySelectorAll('input[type="text"], input[type="color"]');
+                    const top = parseFloat(tr.querySelector('.top-inp').value); const btm = parseFloat(tr.querySelector('.btm-inp').value);
+                    return { sl: parseFloat(tr.querySelector('.sl-inp').value)||0, type: tr.querySelector('.plug-type-sel').value, otherValue: tr.querySelector('.name-other').value, size: textInps[1].value, top: isNaN(top)?'':top, btm: isNaN(btm)?'':btm, color: textInps[2].value, vScale: parseFloat(tr.querySelector('.vscale-inp').value)||1, vOrigin: tr.querySelector('.vorigin-sel').value };
+                });
+
+                const extractTool = (tr) => {
+                    const top = parseFloat(tr.querySelector('.top-inp').value); const btm = parseFloat(tr.querySelector('.btm-inp').value);
+                    return { sl: parseFloat(tr.querySelector('.sl-inp').value)||0, color: tr.querySelector('input[type="color"]').value, ddValue: tr.querySelector('.name-sel').value, otherValue: tr.querySelector('.name-other').value, desc: tr.querySelector('.desc-inp').value, top: isNaN(top)?'':top, btm: isNaN(btm)?'':btm, od: tr.querySelector('.od-inp').value, id: tr.querySelector('.id-inp').value, vScale: parseFloat(tr.querySelector('.vscale-inp').value)||1, vOrigin: tr.querySelector('.vorigin-sel').value };
+                };
+                AppState.string = Array.from(document.querySelectorAll('#input-items-tbody tr')).map(extractTool);
+                AppState.packer = Array.from(document.querySelectorAll('#packer-items-tbody tr')).map(extractTool);
+
+                const enforceContinuity = (arr, tbodyId) => {
+                    const rows = document.querySelectorAll(`#${tbodyId} tr`);
+                    for (let i = 1; i < arr.length; i++) {
+                        let prevBtm = parseFloat(arr[i-1].btm);
+                        if (!isNaN(prevBtm)) { arr[i].top = prevBtm; if (rows[i] && rows[i].querySelector('.top-inp')) rows[i].querySelector('.top-inp').value = prevBtm; }
+                    }
+                };
+                enforceContinuity(AppState.string, 'input-items-tbody');
+                enforceContinuity(AppState.packer, 'packer-items-tbody');
+                
+                TableManager.renderInputTables(); // Ensures max/min gets instantly updated visually
+                TableManager.updateLabelsList(); 
+                AppController.render();
+            },
+
+            updateLabelsList: () => {
+                const container = $('indicator-list'); container.innerHTML = '';
+                AppState.allTools.forEach(el => {
+                    let nm = (el.ddValue || el.type) === 'Other' ? el.otherValue : (el.ddValue || el.type);
+                    if (!AppState.labels.hasOwnProperty(el.sl)) AppState.labels[el.sl] = true;
+                    container.innerHTML += `
+                        <label style="display:flex; align-items:center; gap:8px; font-size:11px; text-transform:none; font-weight:600; cursor:pointer; padding: 4px; border-radius: 4px; transition: background 0.2s;">
+                            <input type="checkbox" onchange="AppState.labels[${el.sl}]=this.checked; AppController.render();" ${AppState.labels[el.sl] ? 'checked' : ''} style="width:14px; height:14px; margin:0; cursor:pointer;">
+                            <span style="display:inline-block; width:14px; height:14px; background:${el.color}; border:1px solid rgba(0,0,0,0.2); border-radius:3px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);"></span>
+                            [Sl.${el.sl}] ${nm}
+                        </label>
+                    `;
+                });
+            }
+        };
+
+        const ExternalOverlay = {
+            handleUpload: (input) => {
+                if (input.files && input.files[0]) {
+                    const reader = new FileReader();
+                    reader.onload = e => { AppState.externalOverlayDataUrl = e.target.result; AppController.render(); }
+                    reader.readAsDataURL(input.files[0]);
+                }
+            },
+            clear: () => { AppState.externalOverlayDataUrl = null; $('externalDiagramInput').value = ''; AppController.render(); },
+            resetTransform: () => { const overlay = document.querySelector('.ext-overlay-image'); if (overlay) overlay.transform.baseVal.clear(); }
+        };
+
+        const OutputGenerator = {
+            updateTextFields: () => {
+                const textBindings = [
+                    ['fieldName', 'outFieldName'], ['wellNo', 'outWellNo'], ['custName', 'outCustName'], 
+                    ['rigName', 'outRigName'], ['rigFloor', 'outRigFloor'], ['targetTvd', 'outTVD'], 
+                    ['targetMd', 'outMD'], ['testChoke', 'outChoke'], 
+                    ['testFlowRate', 'outFlow'], ['testFlowPres', 'outFP'], ['testBhp', 'outBHP']
+                ];
+                textBindings.forEach(([inId, outId]) => $(outId).innerText = val(inId) || "---");
+                
+                $('lblDate').innerText = val('reportDate') ? new Date(val('reportDate')).toLocaleDateString('en-GB') : "---";
+                $('outSpud').innerText = val('spudDate') ? new Date(val('spudDate')).toLocaleDateString('en-GB') : "---";
+                $('outComp').innerText = val('compDate') ? new Date(val('compDate')).toLocaleDateString('en-GB') : "---";
+                
+                if (val('wellType') === 'Vertical') {
+                    $('outTraj').innerText = "Vertical"; $('outKop').innerText = "N/A";
+                } else {
+                    $('outTraj').innerText = `Deviated @ ${val('inclination')||"0"}° (Az: ${val('azimuth')||"0"}°)`;
+                    $('outKop').innerText = (val('kopDepth') || "0") + " m";
+                }
+            },
+
+            updateOutputTables: () => {
+                // Apply Layout Visibility Controls
+                $('wrap-gen').style.display = $('shwGen').checked ? 'block' : 'none';
+                $('wrap-csg').style.display = $('shwCsg').checked ? 'block' : 'none';
+                $('wrap-tub').style.display = $('shwTub').checked ? 'block' : 'none';
+                $('out-litho-section').style.display = $('shwLit').checked ? 'block' : 'none';
+                $('out-test-section').style.display = $('shwTst').checked && $('showTest').checked ? 'block' : 'none';
+                $('wrap-str').style.display = $('shwStr').checked ? 'block' : 'none';
+                $('wrap-pac').style.display = $('shwPac').checked ? 'block' : 'none';
+
+                document.querySelectorAll('.dyn-row').forEach(e => e.remove());
+                const genTable = $('out-general-table');
+                let rowCount = 0; let tr = null;
+                DynamicFields.f1.forEach(f => {
+                    if(f.label || f.value) {
+                        if(rowCount % 2 === 0) { tr = document.createElement('tr'); tr.className = 'dyn-row'; genTable.appendChild(tr); }
+                        tr.innerHTML += `<th>${f.label}</th><td>${f.value}</td>`; rowCount++;
+                    }
+                });
+                if(rowCount % 2 !== 0 && tr) tr.innerHTML += `<th></th><td></td>`;
+
+                const csgTb = $('out-casing-tbody'); csgTb.innerHTML = '';
+                const addCsg = (ty, d, w, g, t) => { if(d||w||t) csgTb.innerHTML += `<tr><td><b>${ty}</b></td><td>${d||'-'}</td><td>${w||'-'}</td><td>${g||'-'}</td><td>${t||'-'}</td></tr>`; };
+                addCsg("30\" Cond", val('csg30Depth'), val('csg30Wt'), val('csg30Gr'), val('csg30Th'));
+                addCsg("20\" Surf", val('csg20Depth'), val('csg20Wt'), val('csg20Gr'), val('csg20Th'));
+                addCsg("13-3/8\" Int", val('csg13Depth'), val('csg13Wt'), val('csg13Gr'), val('csg13Th'));
+                addCsg(`Prod (${val('csgProdSize')||'--'}")`, val('csgProdDepth'), val('csgProdWt'), val('csgProdGr'), val('csgProdTh'));
+                if(val('linerBtm')) addCsg(`Liner (${val('linerSize')||"7"}")`, `${val('linerTop')||'-'} - ${val('linerBtm')}`, val('linerWt'), val('linerGr'), val('linerTh'));
+
+                $('out-tubing-tbody').innerHTML = AppState.tubing.map(it => `<tr><td>${it.size||'-'}</td><td>${it.depth||'-'}</td><td>${it.wt||'-'}</td><td>${it.gr||'-'}</td><td>${it.th||'-'}</td></tr>`).join('');
+                let perfsHtml = AppState.perfs.filter(p => p.top || p.btm).map((p, i) => `Zone ${i+1}: ${p.top||'-'} - ${p.btm||'-'} m`).join('<br>');
+                $('outPerf').innerHTML = perfsHtml || '---';
+                let lithosHtml = AppState.lithos.filter(l => l.top || l.btm).map(l => `${l.top||'-'} - ${l.btm||'-'} m (${l.name})`).join('<br>');
+                $('outLitho').innerHTML = lithosHtml || '---';
+
+                const buildToolRow = (it, highlightFlag = false) => {
+                    let nm = it.ddValue === 'Other' ? it.otherValue : (it.ddValue || it.type);
+                    return `<tr><td style="text-align:center;">${it.sl||'-'}</td><td style="background:${it.color}; width:12px; border: 1px solid #cbd5e1;"></td><td><b>${nm}</b></td><td>${it.desc||'-'}</td><td>${it.top}</td><td>${it.btm}</td><td>${Number(Math.max(0, it.btm-it.top).toFixed(2))}</td><td>${it.od}</td><td>${it.id}</td></tr>`;
+                };
+
+                $('out-tools-tbody').innerHTML = AppState.string.map(it => buildToolRow(it, true)).join('');
+                $('out-packer-tbody').innerHTML = AppState.packer.map(it => buildToolRow(it, false)).join('');
+            },
+
+            drawSVG: () => {
+                const svg = $('schematic-svg');
+                let defsHtml = svg.querySelector('defs').outerHTML; 
+                let externalLayer = svg.querySelector('#external-diagram-layer');
+                let externalHtml = externalLayer ? externalLayer.outerHTML : '<g id="external-diagram-layer"></g>';
+                svg.innerHTML = '';
+                
+                let globalWidthScale = parseFloat(val('globalWidthScale')) || 1.0;
+                let widthMult = (parseFloat(val('boreWidth')) || 1.0) * globalWidthScale;
+                
+                let sKop = parseFloat(val('scaleKop')) || 1.0;
+                let sInc = parseFloat(val('scaleInc')) || 1.0;
+                let s30 = parseFloat(val('scaleCsg30')) || 1.0; let s20 = parseFloat(val('scaleCsg20')) || 1.0;
+                let s13 = parseFloat(val('scaleCsg13')) || 1.0; let sProd = parseFloat(val('scaleProd')) || 1.0;
+                let sLiner = parseFloat(val('scaleLiner')) || 1.0;
+
+                let vC30 = numVal('csg30Depth'); let vC20 = numVal('csg20Depth'); let vC13 = numVal('csg13Depth');
+                let vCProd = numVal('csgProdDepth'); let vLinerTop = numVal('linerTop'); let vLinerBtm = numVal('linerBtm'); let vShoe = numVal('shoeDepth');
+                let maxDepth = Math.max(100, vC30, vC20, vC13, vCProd, vLinerBtm, vShoe, ...AppState.allTools.map(t => Math.max(t.top, t.btm)));
+
+                let rules = [...AppState.enlargeRules, ...AppState.compressRules];
+                const getVisualDepth = (d) => {
+                    let boundaries = [0, d];
+                    rules.forEach(r => { if(r.from >= 0 && r.from < d) boundaries.push(r.from); if(r.to >= 0 && r.to < d) boundaries.push(r.to); });
+                    boundaries.sort((a,b) => a-b); let uniq = [...new Set(boundaries)]; let vd = 0;
+                    for(let i=0; i<uniq.length-1; i++) {
+                        let st = uniq[i], en = uniq[i+1]; let mid = (st+en)/2; let scale = 1.0;
+                        for(let r of rules) { if(mid > r.from && mid < r.to) scale = r.scale; }
+                        vd += (en - st) * scale;
+                    }
+                    return vd;
+                };
+
+                const ctx = {
+                    kop: numVal('kopDepth') * sKop, inc: (numVal('inclination') * sInc) / 5, 
+                    isDev: val('wellType') === 'Deviated', sPx: CONFIG.scalePxPerInch * widthMult,
+                    bgTheme: val('bgTheme') || 'none', casingStyle: val('casingRenderStyle') || 'standard',
+                    casingGeom: val('casingGeometry') || 'standard', toolStyle: val('toolShapeStyle') || 'standard',
+                    scales: { s30, s20, s13, sProd, sLiner }, pS: numVal('csgProdSize') || 9.625, lS: numVal('linerSize') || 7, maxDepth: maxDepth
+                };
+
+                let maxVisualDepth = getVisualDepth(maxDepth);
+                let scaleY = (CONFIG.svgConfig.maxH - CONFIG.svgConfig.startY - 30) / (maxVisualDepth || 1);
+                
+                // globalWidthScale also stretches the X-axis deviation 
+                let scaleX = scaleY * globalWidthScale; 
+                
+                if (ctx.isDev && maxDepth > ctx.kop) {
+                    const maxHD = (maxVisualDepth - getVisualDepth(ctx.kop)) * Math.sin((ctx.inc * Math.PI) / 180);
+                    if (maxHD * scaleY > (CONFIG.svgConfig.canvasW - CONFIG.svgConfig.centerX - 25)) scaleX = ((CONFIG.svgConfig.canvasW - CONFIG.svgConfig.centerX - 25) / maxHD) * globalWidthScale;
+                }
+                
+                ctx.getXY = (trueDepth, offsetX = 0) => {
+                    let vDepth = getVisualDepth(trueDepth);
+                    let x = CONFIG.svgConfig.centerX, y = CONFIG.svgConfig.startY + (vDepth * scaleY);
+                    if (ctx.isDev && trueDepth >= ctx.kop) {
+                        let mappedKop = getVisualDepth(ctx.kop); const rad = (ctx.inc * Math.PI) / 180; const dDev = vDepth - mappedKop;
+                        x = CONFIG.svgConfig.centerX + (dDev * Math.sin(rad)) * scaleX + offsetX * Math.cos(rad);
+                        y = CONFIG.svgConfig.startY + (mappedKop * scaleY) + (dDev * Math.cos(rad)) * scaleY - offsetX * Math.sin(rad);
+                    } else x += offsetX;
+                    return { x, y };
+                };
+
+                // Folder 10 - Background Themes
+                let bgHtml = '';
+                if(ctx.bgTheme === 'blueprint') bgHtml = `<rect width="100%" height="100%" fill="#1e3a8a"/>`;
+                else if(ctx.bgTheme === 'dark_mode') bgHtml = `<rect width="100%" height="100%" fill="#0f172a"/>`;
+                else if(ctx.bgTheme === 'grid_light') bgHtml = `<pattern id="gridbg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e2e8f0" stroke-width="1"/></pattern><rect width="100%" height="100%" fill="url(#gridbg)"/>`;
+                else if(ctx.bgTheme === 'hex_tech') bgHtml = `<rect width="100%" height="100%" fill="#111827"/><pattern id="hexbg" width="14" height="24" patternUnits="userSpaceOnUse"><path d="M7 0l7 4v8l-7 4-7-4V4z" fill="none" stroke="#374151" stroke-width="1"/></pattern><rect width="100%" height="100%" fill="url(#hexbg)"/>`;
+                else if(ctx.bgTheme === 'radial_light') bgHtml = `<radialGradient id="rL" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="#cbd5e1"/></radialGradient><rect width="100%" height="100%" fill="url(#rL)"/>`;
+                else if(ctx.bgTheme === 'radial_dark') bgHtml = `<radialGradient id="rD" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#334155"/><stop offset="100%" stop-color="#020617"/></radialGradient><rect width="100%" height="100%" fill="url(#rD)"/>`;
+                else if(ctx.bgTheme === 'deep_ocean') bgHtml = `<linearGradient id="dO" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0369a1"/><stop offset="100%" stop-color="#082f49"/></linearGradient><rect width="100%" height="100%" fill="url(#dO)"/>`;
+                else if(ctx.bgTheme === 'space_dark') bgHtml = `<rect width="100%" height="100%" fill="#000"/><circle cx="10%" cy="20%" r="1" fill="#fff" opacity="0.8"/><circle cx="80%" cy="50%" r="1.5" fill="#fff" opacity="0.6"/><circle cx="30%" cy="80%" r="0.8" fill="#fff" opacity="0.9"/>`;
+                else if(ctx.bgTheme === 'slate_gray') bgHtml = `<rect width="100%" height="100%" fill="#475569"/>`;
+                svg.innerHTML = defsHtml + bgHtml;
+
+                SVGEngine.drawGridsAndRT(svg, ctx);
+                SVGEngine.drawCasings(svg, ctx, vC30, vC20, vC13, vCProd, vLinerTop, vLinerBtm, vShoe);
+                SVGEngine.drawPerforations(svg, ctx, vLinerTop, vLinerBtm);
+                SVGEngine.drawTools(svg, ctx);
+
+                svg.innerHTML += externalHtml;
+                if (AppState.externalOverlayDataUrl) {
+                    const layer = svg.querySelector('#external-diagram-layer');
+                    if (!layer.querySelector('.ext-overlay-image')) { layer.innerHTML = `<image href="${AppState.externalOverlayDataUrl}" x="100" y="200" width="180" height="180" class="interactive-item ext-overlay-image" preserveAspectRatio="xMidYMid meet" />`; }
+                } else { const layer = svg.querySelector('#external-diagram-layer'); if(layer) layer.innerHTML = ''; }
+            }
+        };
+
+        const SVGEngine = {
+            drawGridsAndRT: (svg, ctx) => {
+                let gridColor = (ctx.bgTheme==='dark_mode' || ctx.bgTheme==='space_dark' || ctx.bgTheme==='hex_tech' || ctx.bgTheme==='deep_ocean') ? '#334155' : '#cbd5e1'; 
+                let rtColor = 'var(--danger)';
+                svg.innerHTML += `<g><line x1="0" y1="${CONFIG.svgConfig.startY}" x2="100%" y2="${CONFIG.svgConfig.startY}" stroke="${rtColor}" stroke-width="1.5" stroke-dasharray="4,4"/><text x="12" y="${CONFIG.svgConfig.startY - 6}" font-size="11px" font-weight="bold" fill="${rtColor}">RT Reference</text></g>`;
+                for(let d=0; d<=ctx.maxDepth; d+=(ctx.maxDepth>2000?500:(ctx.maxDepth>1000?250:100))) {
+                    if(d===0) continue; let pt = ctx.getXY(d);
+                    svg.innerHTML += `<line x1="${pt.x-130}" y1="${pt.y}" x2="${pt.x+130}" y2="${pt.y}" stroke="${gridColor}" stroke-dasharray="4,4"/>`;
+                }
+            },
+
+            drawPipeCore: (svg, ctx, st, en, w, isCement, bc, isLiner = false) => {
+                if(en<=0 || st>=en) return;
+                let bW_L = w/2, bW_R = w/2; let cg = ctx.casingGeom;
+                if (!isCement) {
+                    if (cg === 'tapered_shoe') { bW_L -= w*0.15; bW_R -= w*0.15; } else if (cg === 'bell_housing') { bW_L += w*0.15; bW_R += w*0.15; }
+                }
+                
+                let tL = ctx.getXY(st, -w/2), tR = ctx.getXY(st, w/2), bL = ctx.getXY(en, -bW_L), bR = ctx.getXY(en, bW_R), kL = ctx.getXY(ctx.kop, -w/2), kR = ctx.getXY(ctx.kop, w/2);
+                let pStr = (ctx.isDev && st < ctx.kop && en > ctx.kop) ? `M ${tL.x} ${tL.y} L ${kL.x} ${kL.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${kR.x} ${kR.y} L ${tR.x} ${tR.y} Z` : `M ${tL.x} ${tL.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${tR.x} ${tR.y} Z`;
+                
+                // Advanced Structural Geometries
+                if (!isCement) {
+                    if (cg === 'expandable_bulge') {
+                        let mY = (st+en)/2; let mL = ctx.getXY(mY, -(w/2)*1.3), mR = ctx.getXY(mY, (w/2)*1.3);
+                        pStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} L ${bR.x} ${bR.y} Q ${mR.x} ${mR.y} ${tR.x} ${tR.y} Z`;
+                    } else if (cg === 'stepped_profile') {
+                        let mY = (st+en)/2; let tL2 = ctx.getXY(mY, -w/2), tR2 = ctx.getXY(mY, w/2), bL2 = ctx.getXY(mY, -(w/2)*0.8), bR2 = ctx.getXY(mY, (w/2)*0.8);
+                        bL = ctx.getXY(en, -(w/2)*0.8); bR = ctx.getXY(en, (w/2)*0.8);
+                        pStr = `M ${tL.x} ${tL.y} L ${tL2.x} ${tL2.y} L ${bL2.x} ${bL2.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${bR2.x} ${bR2.y} L ${tR2.x} ${tR2.y} L ${tR.x} ${tR.y} Z`;
+                    } else if (cg === 'barrel_2d') {
+                        let mY = (st+en)/2; let mL = ctx.getXY(mY, -(w/2)*1.35), mR = ctx.getXY(mY, (w/2)*1.35);
+                        pStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} L ${bR.x} ${bR.y} Q ${mR.x} ${mR.y} ${tR.x} ${tR.y} Z`;
+                    } else if (cg === 'hourglass_2d') {
+                        let mY = (st+en)/2; let mL = ctx.getXY(mY, -(w/2)*0.6), mR = ctx.getXY(mY, (w/2)*0.6);
+                        pStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} L ${bR.x} ${bR.y} Q ${mR.x} ${mR.y} ${tR.x} ${tR.y} Z`;
+                    } else if (cg === 'notched_sides_2d') {
+                        let mY = (st+en)/2; let nt = ctx.getXY(mY-10, -w/2), nb = ctx.getXY(mY+10, -w/2), ntIn = ctx.getXY(mY-10, -(w/2)*0.7), nbIn = ctx.getXY(mY+10, -(w/2)*0.7);
+                        let rnt = ctx.getXY(mY-10, w/2), rnb = ctx.getXY(mY+10, w/2), rntIn = ctx.getXY(mY-10, (w/2)*0.7), rnbIn = ctx.getXY(mY+10, (w/2)*0.7);
+                        pStr = `M ${tL.x} ${tL.y} L ${nt.x} ${nt.y} L ${ntIn.x} ${ntIn.y} L ${nbIn.x} ${nbIn.y} L ${nb.x} ${nb.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${rnb.x} ${rnb.y} L ${rnbIn.x} ${rnbIn.y} L ${rntIn.x} ${rntIn.y} L ${rnt.x} ${rnt.y} L ${tR.x} ${tR.y} Z`;
+                    } else if (cg === 'diamond_profile_2d') {
+                        let mY = (st+en)/2; let mL = ctx.getXY(mY, -w), mR = ctx.getXY(mY, w);
+                        pStr = `M ${tL.x} ${tL.y} L ${mL.x} ${mL.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${mR.x} ${mR.y} L ${tR.x} ${tR.y} Z`;
+                    }
+                }
+                
+                let chunkHtml = "";
+                if (isCement) { chunkHtml = `<path d="${pStr}" fill="url(#cement)" stroke="#94a3b8" stroke-width="0.5"/>`; } 
+                else {
+                    let lineStr = (ctx.isDev && st < ctx.kop && en > ctx.kop) ? `M ${tL.x} ${tL.y} L ${kL.x} ${kL.y} L ${bL.x} ${bL.y} M ${tR.x} ${tR.y} L ${kR.x} ${kR.y} L ${bR.x} ${bR.y}` : `M ${tL.x} ${tL.y} L ${bL.x} ${bL.y} M ${tR.x} ${tR.y} L ${bR.x} ${bR.y}`;
+                    if (cg === 'expandable_bulge' || cg === 'barrel_2d') { let mY = (st+en)/2; let mult = cg==='barrel_2d'?1.35:1.3; let mL = ctx.getXY(mY, -(w/2)*mult), mR = ctx.getXY(mY, (w/2)*mult); lineStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} M ${tR.x} ${tR.y} Q ${mR.x} ${mR.y} ${bR.x} ${bR.y}`; }
+                    if (cg === 'hourglass_2d') { let mY = (st+en)/2; let mL = ctx.getXY(mY, -(w/2)*0.6), mR = ctx.getXY(mY, (w/2)*0.6); lineStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} M ${tR.x} ${tR.y} Q ${mR.x} ${mR.y} ${bR.x} ${bR.y}`; }
+                    
+                    let fillStyle = "#ffffff"; let strokeStyle = bc; let strokeWidthInner = "2"; let dashArray = ""; let extraFilter = "";
+                    let lineStrOuterW = "4"; let thinCfg = val('thinLineConfig'); let opacityModifier = "";
+
+                    // Setup Casing Lines Thickness Based on Thin Line Configs
+                    if (thinCfg && thinCfg !== 'default') {
+                        if(thinCfg === 'thin_0.5') { strokeWidthInner = "0.5"; lineStrOuterW = "1"; }
+                        else if(thinCfg === 'thin_0.25') { strokeWidthInner = "0.25"; lineStrOuterW = "0.5"; }
+                        else if(thinCfg === 'thin_dashed') { strokeWidthInner = "0.8"; lineStrOuterW = "1.2"; dashArray = 'stroke-dasharray="4,2"'; }
+                        else if(thinCfg === 'thin_dotted') { strokeWidthInner = "0.8"; lineStrOuterW = "1.2"; dashArray = 'stroke-dasharray="1,3" stroke-linecap="round"'; }
+                        else if(thinCfg === 'wireframe_minimal') { strokeWidthInner = "0.5"; lineStrOuterW = "0.5"; fillStyle = "transparent"; }
+                        else if(thinCfg === 'hairline_neon') { strokeWidthInner = "0.5"; lineStrOuterW = "0.5"; strokeStyle = "#39ff14"; extraFilter='filter="url(#neon-glow)"'; }
+                        else if(thinCfg === 'fine_art_blueprint') { strokeWidthInner = "0.4"; lineStrOuterW = "0.8"; strokeStyle = "#bfdbfe"; fillStyle="rgba(59, 130, 246, 0.05)"; }
+                        else if(thinCfg === 'crisp_dual') { strokeWidthInner = "0.5"; lineStrOuterW = "2"; dashArray='stroke-dasharray="10,0"'; }
+                        else if(thinCfg === 'ghosted_faded') { strokeWidthInner = "1"; lineStrOuterW = "1.5"; opacityModifier = 'opacity="0.3"'; }
+                    }
+
+                    // Render Styles (including New 2D Premium Styles)
+                    let cs = ctx.casingStyle;
+                    if (cs === 'premium_steel') { fillStyle = 'url(#grad-premium-steel)'; strokeStyle = '#0f172a'; } 
+                    else if (cs === 'glass') { fillStyle = 'url(#grad-glass)'; strokeStyle = '#0284c7'; }
+                    else if (cs === 'matte_plastic') { fillStyle = '#e2e8f0'; strokeStyle = '#64748b'; }
+                    else if (cs === 'glowing_neon') { fillStyle = 'transparent'; strokeStyle = '#22d3ee'; extraFilter='filter="url(#neon-glow)"'; }
+                    else if (cs === 'xray_wireframe') { fillStyle = 'rgba(255,255,255,0.1)'; strokeStyle = '#fff'; dashArray='stroke-dasharray="6,4"'; }
+                    else if (cs === 'rusty_metal') { fillStyle = 'url(#pat-rusty)'; strokeStyle = '#431407'; }
+                    else if (cs === 'chrome_polished') { fillStyle = 'url(#chrome-shine)'; strokeStyle = '#1e293b'; }
+                    else if (cs === 'golden_brass') { fillStyle = 'linear-gradient(90deg, #b45309, #fde047, #b45309)'; strokeStyle = '#713f12'; }
+                    else if (cs === 'carbon_fiber') { fillStyle = 'url(#pat-carbon)'; strokeStyle = '#000'; }
+                    // New 10 Premium 2D Styles
+                    else if (cs === 'flat_vector') { fillStyle = '#f8fafc'; strokeStyle = '#0f172a'; }
+                    else if (cs === 'blueprint_2d') { fillStyle = 'rgba(59, 130, 246, 0.1)'; strokeStyle = '#60a5fa'; }
+                    else if (cs === 'comic_cel_shaded') { fillStyle = '#fff'; strokeStyle = '#000'; extraFilter='filter="drop-shadow(2px 2px 0px #000)"'; }
+                    else if (cs === 'minimalist_stroke') { fillStyle = 'transparent'; strokeStyle = bc; }
+                    else if (cs === 'duotone_ink') { fillStyle = '#e0e7ff'; strokeStyle = '#3730a3'; }
+                    else if (cs === 'monochrome_flat') { fillStyle = '#f3f4f6'; strokeStyle = '#4b5563'; }
+                    else if (cs === 'retro_8bit') { fillStyle = '#a7f3d0'; strokeStyle = '#065f46'; dashArray='stroke-dasharray="4,4"'; }
+                    else if (cs === 'pastel_matte') { fillStyle = '#fdf4ff'; strokeStyle = '#d946ef'; }
+                    else if (cs === 'neon_flat') { fillStyle = '#000'; strokeStyle = '#39ff14'; }
+                    else if (cs === 'chalkboard_2d') { fillStyle = 'rgba(255,255,255,0.05)'; strokeStyle = '#f8fafc'; dashArray='stroke-dasharray="2,6" stroke-linecap="round"'; }
+
+                    // Apply Geometry Textures
+                    if(cg === 'corrugated_wall') { fillStyle = 'url(#pat-corrugated)'; dashArray = 'stroke-dasharray="3,3"'; }
+                    else if(cg === 'spiral_grooved') { fillStyle = 'url(#pat-spiral)'; }
+                    else if(cg === 'ribbed_exterior') { fillStyle = 'url(#pat-ribbed)'; }
+                    else if(cg === 'fluted_edges') { fillStyle = 'url(#pat-fluted)'; dashArray = 'stroke-dasharray="8,2"'; }
+                    else if(cg === 'segmented_armor') { fillStyle = 'url(#pat-segmented)'; strokeStyle = '#000'; }
+                    else if(cg === 'telescopic') { dashArray = 'stroke-dasharray="30,10"'; }
+                    else if(cg === 'diamond_pattern') { fillStyle = 'url(#pat-diamond)'; }
+                    else if(cg === 'zigzag_grooves') { fillStyle = 'url(#pat-zigzag)'; }
+                    else if(cg === 'dimpled_surface') { fillStyle = 'url(#pat-dimpled)'; }
+                    else if(cg === 'perforated_mesh') { fillStyle = 'url(#pat-mesh)'; }
+                    else if(cg === 'honeycomb_mesh') { fillStyle = 'url(#pat-honeycomb)'; }
+                    else if(cg === 'braided_wire') { dashArray = 'stroke-dasharray="2,2,4,4"'; }
+                    else if(cg === 'scaled_armor') { fillStyle = 'url(#pat-layer-armor)'; } 
+                    else if(cg === 'twisted_rope') { fillStyle = 'url(#pat-spiral)'; dashArray='stroke-dasharray="5,5"'; }
+                    else if(cg === 'bamboo_joints') { dashArray = 'stroke-dasharray="40,2"'; }
+                    else if(cg === 'gear_teeth') { dashArray = 'stroke-dasharray="4,4"'; }
+                    // New 2D Geometries/Textures
+                    else if(cg === 'chevron_stripes_2d') { fillStyle = 'url(#pat-chevron)'; }
+                    else if(cg === 'brick_pattern_2d') { fillStyle = 'url(#pat-brick)'; }
+                    else if(cg === 'wave_pattern_2d') { fillStyle = 'url(#pat-wave2d)'; }
+                    else if(cg === 'crosshatch_2d') { fillStyle = 'url(#pat-crosshatch)'; }
+                    else if(cg === 'stippled_dots_2d') { fillStyle = 'url(#pat-stipple)'; }
+
+                    if(cs === 'golden_brass') chunkHtml = `<path d="${pStr}" fill="#facc15" stroke="${strokeStyle}" stroke-width="${strokeWidthInner}" opacity="0.9" ${opacityModifier}/>`;
+                    else chunkHtml = `<path d="${pStr}" fill="${fillStyle}" stroke="${strokeStyle}" stroke-width="${strokeWidthInner}" ${extraFilter} ${opacityModifier}/><path d="${lineStr}" fill="none" stroke="${strokeStyle}" stroke-width="${lineStrOuterW}" ${dashArray} ${extraFilter} ${opacityModifier}/>`;
+                }
+                svg.innerHTML += `<g class="interactive-item">${chunkHtml}</g>`;
+            },
+
+            drawCasings: (svg, ctx, vC30, vC20, vC13, vCProd, vLinerTop, vLinerBtm, vShoe) => {
+                let pS = ctx.pS; let lS = ctx.lS; let sc = ctx.scales;
+                SVGEngine.drawPipeCore(svg, ctx, 0, vC20, (20*sc.s20*ctx.sPx)+14, true);
+                SVGEngine.drawPipeCore(svg, ctx, 0, vC13, (13.375*sc.s13*ctx.sPx)+14, true);
+                SVGEngine.drawPipeCore(svg, ctx, 0, vCProd, (pS*sc.sProd*ctx.sPx)+14, true);
+                if(vLinerBtm>0) SVGEngine.drawPipeCore(svg, ctx, vLinerTop, vLinerBtm, (lS*sc.sLiner*ctx.sPx)+14, true, null, true);
+
+                SVGEngine.drawPipeCore(svg, ctx, 0, vC30, 30*sc.s30*ctx.sPx, false, "#64748b");
+                SVGEngine.drawPipeCore(svg, ctx, 0, vC20, 20*sc.s20*ctx.sPx, false, "#475569");
+                SVGEngine.drawPipeCore(svg, ctx, 0, vC13, 13.375*sc.s13*ctx.sPx, false, "#334155");
+                SVGEngine.drawPipeCore(svg, ctx, 0, vCProd, pS*sc.sProd*ctx.sPx, false, "#1e293b");
+                if(vLinerBtm>0) SVGEngine.drawPipeCore(svg, ctx, vLinerTop, vLinerBtm, lS*sc.sLiner*ctx.sPx, false, "#0f172a", true);
+
+                if(vLinerBtm > 0 && vLinerTop > 0) {
+                    let wP = (pS * sc.sProd * ctx.sPx) * 0.9;
+                    let wL = (lS * sc.sLiner * ctx.sPx);
+                    let lT = vLinerTop - 12, lB = vLinerTop;
+                    let lTL = ctx.getXY(lT, -wP/2), lTR = ctx.getXY(lT, wP/2);
+                    let lBL = ctx.getXY(lB, -wL/2), lBR = ctx.getXY(lB, wL/2);
+                    svg.innerHTML += `<g class="interactive-item">
+                        <path d="M ${lTL.x} ${lTL.y} L ${lBL.x} ${lBL.y} L ${lBR.x} ${lBR.y} L ${lTR.x} ${lTR.y} Z" fill="#0f172a"/>
+                        <path d="M ${lTL.x} ${lTL.y} L ${lBL.x} ${lBL.y} L ${lBR.x} ${lBR.y} L ${lTR.x} ${lTR.y} Z" fill="url(#overlay-3d)"/>
+                    </g>`;
+                }
+                if(vShoe > 0) {
+                    let wP = (pS * sc.sProd * ctx.sPx);
+                    let sT = vShoe - 8, sB = vShoe + 6;
+                    let sTL = ctx.getXY(sT, -wP/2), sTR = ctx.getXY(sT, wP/2);
+                    let sBL = ctx.getXY(sB, -wP/4), sBR = ctx.getXY(sB, wP/4);
+                    let sBC = ctx.getXY(sB+6, 0);
+                    
+                    let shoeStyle = val('casingShoeStyle') || 'standard';
+                    let shoePath = '';
+                    
+                    // Advanced Casing Shoe Profiles
+                    if (shoeStyle === 'sharp_point') {
+                        sBC = ctx.getXY(sB+12, 0);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} L ${sBC.x} ${sBC.y} L ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'rounded_nose') {
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} Q ${sBC.x} ${sBC.y+8} ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'flat_bottom') {
+                        sBL = ctx.getXY(sB, -wP/2); sBR = ctx.getXY(sB, wP/2);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} L ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'stepped_shoe') {
+                        let m1L = ctx.getXY(sT+4, -wP/2), m1R = ctx.getXY(sT+4, wP/2);
+                        let m2L = ctx.getXY(sT+4, -wP/3), m2R = ctx.getXY(sT+4, wP/3);
+                        let bL = ctx.getXY(sB, -wP/3), bR = ctx.getXY(sB, wP/3);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${m1L.x} ${m1L.y} L ${m2L.x} ${m2L.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${m2R.x} ${m2R.y} L ${m1R.x} ${m1R.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'concave_bit') {
+                        sBC = ctx.getXY(sB-6, 0);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} Q ${sBC.x} ${sBC.y} ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'bullet_shoe') {
+                        sBL = ctx.getXY(sB, -wP/2); sBR = ctx.getXY(sB, wP/2); sBC = ctx.getXY(sB+8, 0);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} Q ${sBC.x} ${sBC.y} ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'sawtooth_shoe') {
+                        let p1 = ctx.getXY(sB, -wP/2), p2 = ctx.getXY(sB+4, -wP/4), p3 = ctx.getXY(sB, 0), p4 = ctx.getXY(sB+4, wP/4), p5 = ctx.getXY(sB, wP/2);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${p1.x} ${p1.y} L ${p2.x} ${p2.y} L ${p3.x} ${p3.y} L ${p4.x} ${p4.y} L ${p5.x} ${p5.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'diamond_tip') {
+                        sBL = ctx.getXY(sB, -wP/2); sBR = ctx.getXY(sB, wP/2); sBC = ctx.getXY(sB+10, 0);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} L ${sBC.x} ${sBC.y} L ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else if (shoeStyle === 'flared_shoe') {
+                        sBL = ctx.getXY(sB, -wP/1.2); sBR = ctx.getXY(sB, wP/1.2);
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} L ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    } else {
+                        shoePath = `M ${sTL.x} ${sTL.y} L ${sBL.x} ${sBL.y} L ${sBC.x} ${sBC.y} L ${sBR.x} ${sBR.y} L ${sTR.x} ${sTR.y} Z`;
+                    }
+
+                    svg.innerHTML += `<g class="interactive-item">
+                        <path d="${shoePath}" fill="#b45309" stroke="#1e293b" stroke-width="2"/>
+                        <path d="${shoePath}" fill="url(#overlay-3d)"/>
+                    </g>`;
+                }
+            },
+
+            drawPerforations: (svg, ctx, vLinerTop, vLinerBtm) => {
+                let pS = ctx.pS; let lS = ctx.lS; let sc = ctx.scales;
+                AppState.perfs.forEach(p => {
+                    let t = parseFloat(p.top), b = parseFloat(p.btm);
+                    if(t && b && t<b) {
+                        let pR = (vLinerBtm > 0 && t >= vLinerTop) ? (lS*sc.sLiner*ctx.sPx/2) : (pS*sc.sProd*ctx.sPx/2); 
+                        let perfHtml = '<g class="interactive-item"><g stroke="#ef4444" stroke-width="2" stroke-linecap="round">';
+                        for(let i=1; i<=3; i++) {
+                            let d = t + ((b-t)/4 * i); let leftC = ctx.getXY(d, -pR); let rightC = ctx.getXY(d, pR);
+                            perfHtml += `<line x1="${leftC.x + 3}" y1="${leftC.y}" x2="${leftC.x - 12}" y2="${leftC.y}" /><line x1="${rightC.x - 3}" y1="${rightC.y}" x2="${rightC.x + 12}" y2="${rightC.y}" />`;
+                        }
+                        svg.innerHTML += perfHtml + '</g></g>';
+                    }
+                });
+            },
+
+            drawTools: (svg, ctx) => {
+                let lblQueue = [];
+                let vLinerTopRaw = numVal('linerTop');
+                if (vLinerTopRaw > 0) lblQueue.push({ sl: '-', name: "Liner Top", top: vLinerTopRaw, color: (ctx.bgTheme==='none'?"#0f172a":"#cbd5e1"), midY: ctx.getXY(vLinerTopRaw).y, anchorX: ctx.getXY(vLinerTopRaw).x - 12 });
+
+                let ts = ctx.toolStyle;
+
+                AppState.allTools.forEach(it => {
+                    let nm = (it.ddValue || it.type) === 'Other' ? it.otherValue : (it.ddValue || it.type);
+                    let nmL = nm.toLowerCase();
+                    let cat = nmL.includes('packer')?'packer':nmL.includes('scsssv')?'scsssv':nmL.includes('ssd')?'ssd':nmL.includes('bridge plug')?'bridge_plug':nmL.includes('cement plug')?'cement_plug':'tool';
+                    
+                    let wid = (parseFloat(it.od || it.size) || (15/(ctx.sPx/(parseFloat(val('boreWidth'))||1)))) * ctx.sPx; 
+                    let rLen = (it.btm === it.top ? 2 : (it.btm - it.top)) * (parseFloat(it.vScale) || 1); 
+                    let rT = 0, rB = 0; let vOrig = it.vOrigin || 'center_s';
+                    if(vOrig.startsWith('top') || vOrig === 'top') { rT = it.top; rB = it.top + rLen; }
+                    else if(vOrig.startsWith('btm') || vOrig === 'bottom') { rB = it.btm; rT = it.btm - rLen; }
+                    else { let m = (it.top + it.btm)/2; rT = m - rLen/2; rB = m + rLen/2; }
+                    if (rT < 0) { rB += Math.abs(rT); rT = 0; }
+
+                    let tL=ctx.getXY(rT, -wid/2), tR=ctx.getXY(rT, wid/2), bL=ctx.getXY(rB, -wid/2), bR=ctx.getXY(rB, wid/2), kL=ctx.getXY(ctx.kop, -wid/2), kR=ctx.getXY(ctx.kop, wid/2);
+                    let pStr = (ctx.isDev && rT < ctx.kop && rB > ctx.kop) ? `M ${tL.x} ${tL.y} L ${kL.x} ${kL.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${kR.x} ${kR.y} L ${tR.x} ${tR.y} Z` : `M ${tL.x} ${tL.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${tR.x} ${tR.y} Z`;
+                    
+                    let mY = (rT+rB)/2; 
+                    if(ts === 'hourglass_contour') { let mL=ctx.getXY(mY,-wid/4), mR=ctx.getXY(mY,wid/4); pStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} L ${bR.x} ${bR.y} Q ${mR.x} ${mR.y} ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'bulbous_nodes' || ts === 'convex_bulge') { let mL=ctx.getXY(mY,-wid*0.8), mR=ctx.getXY(mY,wid*0.8); pStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} L ${bR.x} ${bR.y} Q ${mR.x} ${mR.y} ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'tapered_ends') { tL=ctx.getXY(rT,-wid/4); tR=ctx.getXY(rT,wid/4); bL=ctx.getXY(rB,-wid/4); bR=ctx.getXY(rB,wid/4); let mL=ctx.getXY(mY,-wid/2), mR=ctx.getXY(mY,wid/2); pStr = `M ${tL.x} ${tL.y} L ${mL.x} ${mL.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${mR.x} ${mR.y} L ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'stepped_dia') { let q1=ctx.getXY(rT+(rB-rT)*0.25,-wid/4), q1r=ctx.getXY(rT+(rB-rT)*0.25,wid/4), q3=ctx.getXY(rB-(rB-rT)*0.25,-wid/4), q3r=ctx.getXY(rB-(rB-rT)*0.25,wid/4); pStr = `M ${tL.x} ${tL.y} L ${q1.x} ${q1.y} L ${ctx.getXY(rT+(rB-rT)*0.25,-wid/2).x} ${ctx.getXY(rT+(rB-rT)*0.25,-wid/2).y} L ${ctx.getXY(rB-(rB-rT)*0.25,-wid/2).x} ${ctx.getXY(rB-(rB-rT)*0.25,-wid/2).y} L ${q3.x} ${q3.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${q3r.x} ${q3r.y} L ${ctx.getXY(rB-(rB-rT)*0.25,wid/2).x} ${ctx.getXY(rB-(rB-rT)*0.25,wid/2).y} L ${ctx.getXY(rT+(rB-rT)*0.25,wid/2).x} ${ctx.getXY(rT+(rB-rT)*0.25,wid/2).y} L ${q1r.x} ${q1r.y} L ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'bullet_aero') { tL=ctx.getXY(rT,-wid/4); tR=ctx.getXY(rT,wid/4); pStr = `M ${tL.x} ${tL.y} Q ${ctx.getXY(rT-5,0).x} ${ctx.getXY(rT-5,0).y} ${tR.x} ${tR.y} L ${bR.x} ${bR.y} L ${bL.x} ${bL.y} Z`; }
+                    else if(ts === 'wave_contour') { let mL=ctx.getXY(mY,-wid/2-3), mR=ctx.getXY(mY,wid/2+3); pStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} L ${bR.x} ${bR.y} Q ${mR.x} ${mR.y} ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'champagne_flute') { let mL=ctx.getXY(rB-10,-wid/4), mR=ctx.getXY(rB-10,wid/4); pStr = `M ${tL.x} ${tL.y} Q ${mL.x} ${mL.y} ${bL.x} ${bL.y} L ${bR.x} ${bR.y} Q ${mR.x} ${mR.y} ${tR.x} ${tR.y} Z`; }
+                    // New Premium 2D Tool Shapes
+                    else if(ts === 'flat_diamond_2d') { let mL = ctx.getXY(mY, -wid), mR = ctx.getXY(mY, wid); pStr = `M ${ctx.getXY(rT,0).x} ${ctx.getXY(rT,0).y} L ${mL.x} ${mL.y} L ${ctx.getXY(rB,0).x} ${ctx.getXY(rB,0).y} L ${mR.x} ${mR.y} Z`; }
+                    else if(ts === 'chamfered_flat_2d') { pStr = `M ${ctx.getXY(rT,-wid/2+4).x} ${ctx.getXY(rT,-wid/2+4).y} L ${ctx.getXY(rB,-wid/2+4).x} ${ctx.getXY(rB,-wid/2+4).y} L ${bR.x} ${bR.y} L ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'ribbon_cut_2d') { let mB = ctx.getXY(rB-8, 0); pStr = `M ${tL.x} ${tL.y} L ${bL.x} ${bL.y} L ${mB.x} ${mB.y} L ${bR.x} ${bR.y} L ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'shield_shape_2d') { let mB = ctx.getXY(rB, 0); pStr = `M ${tL.x} ${tL.y} L ${ctx.getXY(rB-8, -wid/2).x} ${ctx.getXY(rB-8, -wid/2).y} L ${mB.x} ${mB.y} L ${ctx.getXY(rB-8, wid/2).x} ${ctx.getXY(rB-8, wid/2).y} L ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'banner_flat_2d') { let mT = ctx.getXY(rT+8, 0), mB = ctx.getXY(rB-8, 0); pStr = `M ${tL.x} ${tL.y} L ${mT.x} ${mT.y} L ${tR.x} ${tR.y} L ${bR.x} ${bR.y} L ${mB.x} ${mB.y} L ${bL.x} ${bL.y} Z`; }
+                    else if(ts === 'arrowhead_2d') { let mB = ctx.getXY(rB, 0); pStr = `M ${tL.x} ${tL.y} L ${ctx.getXY(rT+10, -wid/2).x} ${ctx.getXY(rT+10, -wid/2).y} L ${mB.x} ${mB.y} L ${ctx.getXY(rT+10, wid/2).x} ${ctx.getXY(rT+10, wid/2).y} L ${tR.x} ${tR.y} Z`; }
+                    else if(ts === 'octagon_flat_2d') { pStr = `M ${ctx.getXY(rT,-wid/3).x} ${ctx.getXY(rT,-wid/3).y} L ${ctx.getXY(rT+10,-wid/2).x} ${ctx.getXY(rT+10,-wid/2).y} L ${ctx.getXY(rB-10,-wid/2).x} ${ctx.getXY(rB-10,-wid/2).y} L ${ctx.getXY(rB,-wid/3).x} ${ctx.getXY(rB,-wid/3).y} L ${ctx.getXY(rB,wid/3).x} ${ctx.getXY(rB,wid/3).y} L ${ctx.getXY(rB-10,wid/2).x} ${ctx.getXY(rB-10,wid/2).y} L ${ctx.getXY(rT+10,wid/2).x} ${ctx.getXY(rT+10,wid/2).y} L ${ctx.getXY(rT,wid/3).x} ${ctx.getXY(rT,wid/3).y} Z`; }
+                    else if(ts === 'pill_flat_2d') { pStr = `M ${tL.x} ${tL.y} A ${wid/2} 10 0 0 1 ${tR.x} ${tR.y} L ${bR.x} ${bR.y} A ${wid/2} 10 0 0 1 ${bL.x} ${bL.y} Z`; }
+                    else if(ts === 'trapezoid_2d') { let trW = wid*0.7; pStr = `M ${ctx.getXY(rT,-trW/2).x} ${ctx.getXY(rT,-trW/2).y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${ctx.getXY(rT,trW/2).x} ${ctx.getXY(rT,trW/2).y} Z`; }
+                    else if(ts === 'puzzle_2d') { let pR = ctx.getXY(mY, wid/2+5); pStr = `M ${tL.x} ${tL.y} L ${bL.x} ${bL.y} L ${bR.x} ${bR.y} L ${ctx.getXY(mY+5,wid/2).x} ${ctx.getXY(mY+5,wid/2).y} L ${pR.x} ${pR.y} L ${ctx.getXY(mY-5,wid/2).x} ${ctx.getXY(mY-5,wid/2).y} L ${tR.x} ${tR.y} Z`; }
+
+                    let baseColor = it.color || "#0284c7";
+                    let fillStyle = baseColor, strokeStyle = "#0f172a", strokeW = "1", extraPath = "", extraFilter = "";
+
+                    // Add texturing based on Tool Styles
+                    if(ts === 'ultra_3d_modern') { fillStyle = baseColor; extraPath = `<path d="M ${tL.x} ${tL.y} L ${bL.x} ${bL.y}" stroke="#fff" stroke-width="2" opacity="0.6"/>`; }
+                    else if(ts === 'classic_beveled') { extraPath = `<path d="M ${ctx.getXY(rT+1,-wid/2+1).x} ${ctx.getXY(rT+1,-wid/2+1).y} L ${ctx.getXY(rB-1,-wid/2+1).x} ${ctx.getXY(rB-1,-wid/2+1).y} L ${ctx.getXY(rB-1,wid/2-1).x} ${ctx.getXY(rB-1,wid/2-1).y} L ${ctx.getXY(rT+1,wid/2-1).x} ${ctx.getXY(rT+1,wid/2-1).y} Z" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"/>`; }
+                    else if(ts === 'matte_stealth') { fillStyle = "#1e293b"; strokeStyle = "#000"; }
+                    else if(ts === 'hexagonal') { extraPath = `<line x1="${ctx.getXY(rT,-wid/4).x}" y1="${ctx.getXY(rT,-wid/4).y}" x2="${ctx.getXY(rB,-wid/4).x}" y2="${ctx.getXY(rB,-wid/4).y}" stroke="#000" opacity="0.4"/><line x1="${ctx.getXY(rT,wid/4).x}" y1="${ctx.getXY(rT,wid/4).y}" x2="${ctx.getXY(rB,wid/4).x}" y2="${ctx.getXY(rB,wid/4).y}" stroke="#fff" opacity="0.4"/>`; }
+                    else if(ts === 'ribbed_structure') { extraPath = `<path d="${pStr}" fill="url(#pat-ribbed)"/>`; }
+                    else if(ts === 'spiraled_grooves' || ts === 'twisted_helix') { extraPath = `<path d="${pStr}" fill="url(#pat-spiral)"/>`; }
+                    else if(ts === 'knurled_grip') { extraPath = `<path d="${pStr}" fill="url(#pat-knurled)"/>`; }
+                    else if(ts === 'slotted_perf') { extraPath = `<path d="${pStr}" fill="url(#pat-slotted)"/>`; }
+                    else if(ts === 'layered_armor') { extraPath = `<path d="${pStr}" fill="url(#pat-layer-armor)"/>`; }
+                    else if(ts === 'segmented_blocks') { extraPath = `<path d="${pStr}" fill="url(#pat-segmented)"/>`; }
+                    else if(ts === 'ultra_pro_cyl') { fillStyle = 'url(#grad-premium-steel)'; strokeStyle = baseColor; strokeW = "2"; }
+                    else if(ts === 'metallic_chrome') { fillStyle = 'url(#chrome-shine)'; strokeStyle = '#000'; }
+                    else if(ts === 'glowing_plasma') { fillStyle = baseColor; strokeStyle = '#fff'; extraFilter = 'filter="url(#neon-glow)"'; }
+                    else if(ts === 'glass_transparent') { fillStyle = 'url(#grad-glass)'; strokeStyle = baseColor; }
+                    else if(ts === 'skeleton_wire') { fillStyle = 'none'; strokeStyle = baseColor; strokeW = "2"; extraPath = `<path d="M ${tL.x} ${tL.y} L ${bR.x} ${bR.y} M ${tR.x} ${tR.y} L ${bL.x} ${bL.y}" stroke="${baseColor}" opacity="0.5"/>`; }
+                    else if(ts === 'beveled_cylinder') { extraPath = `<path d="M ${ctx.getXY(rT,-wid/2+2).x} ${ctx.getXY(rT,-wid/2+2).y} L ${ctx.getXY(rB,-wid/2+2).x} ${ctx.getXY(rB,-wid/2+2).y} M ${ctx.getXY(rT,wid/2-2).x} ${ctx.getXY(rT,wid/2-2).y} L ${ctx.getXY(rB,wid/2-2).x} ${ctx.getXY(rB,wid/2-2).y}" stroke="#fff" opacity="0.5"/>`; }
+                    else if(ts === 'spiked_collar') { extraPath = `<path d="${pStr}" fill="url(#pat-zigzag)" opacity="0.6"/>`; strokeW="2"; }
+                    else if(ts === 'asymmetric_cut') { extraPath = `<path d="M ${tL.x} ${tL.y} L ${bR.x} ${bR.y} Z" fill="none" stroke="#fff" opacity="0.3" stroke-width="2"/>`; }
+                    else if(ts === 'stacked_discs') { extraPath = `<path d="${pStr}" fill="url(#pat-ribbed)"/>`; strokeW="2"; }
+                    else if(ts === 'corkscrew_helix') { extraPath = `<path d="${pStr}" fill="url(#pat-spiral)"/>`; }
+                    else if(ts === 'glowing_rings') { extraPath = `<path d="${pStr}" fill="url(#pat-ribbed)"/>`; extraFilter='filter="url(#neon-glow)"'; strokeStyle='#0ea5e9'; }
+                    else if(ts === 'holographic_mesh') { fillStyle='url(#grad-holographic)'; extraPath=`<path d="${pStr}" fill="url(#pat-mesh)"/>`; }
+                    else if(ts === 'crystal_prism') { fillStyle='url(#grad-glass)'; extraPath=`<path d="M ${ctx.getXY(rT,0).x} ${ctx.getXY(rT,0).y} L ${ctx.getXY(rB,0).x} ${ctx.getXY(rB,0).y}" stroke="#fff" stroke-width="2" opacity="0.8"/>`; }
+                    else if(ts === 'molten_core') { fillStyle='url(#grad-molten)'; strokeStyle='#431407'; }
+                    else if(ts === 'frosted_acrylic') { fillStyle='rgba(255,255,255,0.7)'; strokeStyle='#ccc'; }
+                    else if(ts === 'brushed_titanium') { fillStyle='url(#grad-titanium)'; strokeStyle='#3f3f46'; }
+                    else if(ts === 'rusty_iron') { fillStyle='url(#pat-rusty)'; strokeStyle='#431407'; }
+                    else if(ts === 'ceramic_coated') { fillStyle='#f8fafc'; strokeStyle='#e2e8f0'; extraPath=`<path d="${pStr}" fill="url(#overlay-3d)" opacity="0.2"/>`; }
+                    // Flat 2D Styles adjustments
+                    else if(ts.includes('_2d') && !ts.includes('beveled_cylinder')) { strokeW = "1.5"; strokeStyle = "#111827"; }
+                    
+                    if(ts !== 'skeleton_wire' && ts !== 'glowing_plasma' && ts !== 'holographic_mesh' && ts !== 'molten_core' && ts !== 'crystal_prism' && !ts.includes('_2d')) {
+                        extraPath += `<path d="${pStr}" fill="url(#overlay-3d)"/>`; 
+                    }
+
+                    let elHtml = `<g class="interactive-item"><path d="${pStr}" fill="${fillStyle}" stroke="${strokeStyle}" stroke-width="${strokeW}" ${extraFilter}/>${extraPath}`;
+
+                    let pid = parseFloat(it.id);
+                    if (pid > 0 && pid * ctx.sPx < wid) {
+                        let iw = pid * ctx.sPx; let idL=ctx.getXY(rT,-iw/2), idR=ctx.getXY(rT,iw/2), idBL=ctx.getXY(rB,-iw/2), idBR=ctx.getXY(rB,iw/2), idKL=ctx.getXY(ctx.kop,-iw/2), idKR=ctx.getXY(ctx.kop,iw/2);
+                        let idStr = (ctx.isDev && rT < ctx.kop && rB > ctx.kop) ? `M ${idL.x} ${idL.y} L ${idKL.x} ${idKL.y} L ${idBL.x} ${idBL.y} L ${idBR.x} ${idBR.y} L ${idKR.x} ${idKR.y} L ${idR.x} ${idR.y} Z` : `M ${idL.x} ${idL.y} L ${idBL.x} ${idBL.y} L ${idBR.x} ${idBR.y} L ${idR.x} ${idR.y} Z`;
+                        elHtml += `<path d="${idStr}" fill="#000" opacity="0.4"/>`;
+                    }
+                    
+                    if (cat === 'packer') {
+                        let eY = (tL.y + bL.y) / 2;
+                        elHtml += `<rect x="${tL.x-2}" y="${eY-4}" width="${wid+4}" height="8" fill="#1e293b" filter="url(#shadow)"/><path d="M ${tL.x} ${tL.y+1} L ${tL.x-3} ${tL.y+6} L ${tL.x} ${tL.y+6} Z M ${tR.x} ${tR.y+1} L ${tR.x+3} ${tR.y+6} L ${tR.x} ${tR.y+6} Z" fill="#e2e8f0" stroke="#0f172a"/>`;
+                    } else if (cat === 'scsssv') { elHtml += `<line x1="${tL.x+2}" y1="${bL.y-3}" x2="${tR.x-2}" y2="${tR.y+3}" stroke="#1e293b" stroke-width="2"/>`; }
+                    else if (cat === 'ssd') { let _mY=(tL.y+bL.y)/2; elHtml += `<path d="M ${tL.x+1} ${_mY-3} L ${tL.x+1} ${_mY+3} M ${tR.x-1} ${_mY-3} L ${tR.x-1} ${_mY+3}" stroke="#000" stroke-width="2.5"/>`; }
+                    else if (cat === 'bridge_plug') { let cw=wid*0.35; elHtml += `<path d="M ${tL.x+(wid/2-cw/2)} ${tL.y} L ${bL.x+(wid/2-cw/2)} ${bL.y} L ${bR.x-(wid/2-cw/2)} ${bR.y} L ${tR.x-(wid/2-cw/2)} ${tR.y} Z" fill="#334155"/><line x1="${tL.x}" y1="${tL.y}" x2="${bR.x}" y2="${bR.y}" stroke="#1e293b"/>`; }
+                    else if (cat === 'cement_plug') { elHtml += `<path d="${pStr}" fill="url(#cement)"/>`; }
+                    
+                    svg.innerHTML += elHtml + '</g>';
+                    if (AppState.labels[it.sl]) lblQueue.push({ sl: it.sl, name: nm, top: it.top, color: it.color || "#475569", midY: (tL.y+bL.y)/2, anchorX: tL.x });
+                });
+
+                lblQueue.sort((a,b) => a.midY - b.midY);
+                let curY = CONFIG.svgConfig.startY + 15; let lblHtml = '';
+                lblQueue.forEach(lbl => {
+                    if(curY < lbl.midY - 40) curY = lbl.midY - 10; 
+                    lbl.aY = curY; curY += 20; 
+                    let tStr = lbl.sl !== '-' ? `[Sl.${lbl.sl}] ${lbl.name} (${lbl.top}m)` : `${lbl.name} (${lbl.top}m)`;
+                    let tW = tStr.length * 4.5 + 10;
+                    lblHtml += `
+                        <g class="interactive-item">
+                            <line x1="${6+tW}" y1="${lbl.aY}" x2="${lbl.anchorX-2}" y2="${lbl.midY}" stroke="${(ctx.bgTheme==='none'||ctx.bgTheme==='grid_light'?"#64748b":"#cbd5e1")}" stroke-width="0.75" stroke-dasharray="2,2"/>
+                            <rect x="6" y="${lbl.aY-7}" width="${tW}" height="14" fill="${(ctx.bgTheme==='none'||ctx.bgTheme==='grid_light'?"#fff":"#1e293b")}" stroke="${lbl.color}" rx="3" filter="url(#shadow)"/>
+                            <text x="10" y="${lbl.aY+3}" font-size="7.5px" font-weight="800" fill="${(ctx.bgTheme==='none'||ctx.bgTheme==='grid_light'?"#0f172a":"#f8fafc")}">${tStr}</text>
+                        </g>
+                    `;
+                });
+                svg.innerHTML += lblHtml;
+            }
+        };
+
+        const StorageManager = {
+            save: () => {
+                TableManager.syncData();
+                let name = (val('fieldName') || "Field") + "_" + (val('wellNo') || "Well");
+                let file = prompt("Enter File Name:", name);
+                if (!file) return;
+
+                let data = { state: AppState, dynData: {f1: DynamicFields.f1, f5: DynamicFields.f5} };
+                document.querySelectorAll('.input-panel input:not([type="color"]):not([type="file"]), .input-panel select').forEach(el => { if(el.id) data[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+                localStorage.setItem('WPROFILE_' + file, JSON.stringify(data));
+                alert('✅ Saved Successfully!'); AppController.loadSavedList();
+            }
+        };
+
+        const ExportManager = {
+            generatePDF: () => {
+                AppController.render(); 
+                const element = $('print-sheet'); element.classList.add('pdf-export-mode');
+                html2pdf().set({ margin: 2, filename: `${val('fieldName')||'Field'}_${val('wellNo')||'Well'}_Profile.pdf`, image: { type: 'jpeg', quality: 1.0 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(element).save().then(() => element.classList.remove('pdf-export-mode'));
+            },
+            generateExcel: () => {
+                const wb = XLSX.utils.book_new();
+                const infoData = [ ["General Information"], ["Field Name", val('fieldName')], ["Well No", val('wellNo')], ["Customer", val('custName')], ["Well Type", val('wellType')], ["Spud Date", val('spudDate')], ["TVD (m)", val('targetTvd')] ];
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(infoData), "General Info");
+                let toolsData = [["Sl", "Category", "Name", "Desc", "Top(m)", "Btm(m)", "OD(in)", "ID(in)"]];
+                AppState.string.forEach(i => toolsData.push([i.sl, "String", i.ddValue==='Other'?i.otherValue:i.ddValue, i.desc, i.top, i.btm, i.od, i.id]));
+                AppState.packer.forEach(i => toolsData.push([i.sl, "Tail Pipe", i.ddValue==='Other'?i.otherValue:i.type, i.desc, i.top, i.btm, i.od, i.id]));
+                AppState.bps.forEach(i => toolsData.push([i.sl, "Plug", i.type==='Other'?i.otherValue:i.type, "-", i.top, i.btm, i.size, "-"]));
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(toolsData), "Completion Elements");
+                XLSX.writeFile(wb, (val('wellNo') || "Well") + "_Profile.xlsx");
+            }
+        };
+
+        const InteractionManager = {
+            selectedElement: null, offset: { x: 0, y: 0 }, transform: { x: 0, y: 0, s: 1 },
+            init: () => { const svg = $('schematic-svg'); svg.addEventListener('mousedown', InteractionManager.startDrag); svg.addEventListener('mousemove', InteractionManager.drag); window.addEventListener('mouseup', InteractionManager.endDrag); svg.addEventListener('mouseleave', InteractionManager.endDrag); svg.addEventListener('wheel', InteractionManager.scaleElement, {passive: false}); },
+            getMousePosition: (evt) => { const svg = $('schematic-svg'); let CTM = svg.getScreenCTM(); return { x: (evt.clientX - CTM.e) / CTM.a, y: (evt.clientY - CTM.f) / CTM.d }; },
+            startDrag: (evt) => { let target = evt.target.closest('.interactive-item'); if (target) { InteractionManager.selectedElement = target; InteractionManager.offset = InteractionManager.getMousePosition(evt); const svg = $('schematic-svg'); let transforms = target.transform.baseVal; if (transforms.length === 0 || transforms.getItem(0).type !== SVGTransform.SVG_TRANSFORM_TRANSLATE) { let translate = svg.createSVGTransform(); translate.setTranslate(0, 0); transforms.insertItemBefore(translate, 0); } if (transforms.length === 1 || transforms.getItem(1).type !== SVGTransform.SVG_TRANSFORM_SCALE) { let scale = svg.createSVGTransform(); scale.setScale(1, 1); transforms.insertItemBefore(scale, 1); } InteractionManager.transform.x = transforms.getItem(0).matrix.e; InteractionManager.transform.y = transforms.getItem(0).matrix.f; InteractionManager.transform.s = transforms.getItem(1).matrix.a; InteractionManager.offset.x -= InteractionManager.transform.x; InteractionManager.offset.y -= InteractionManager.transform.y; } },
+            drag: (evt) => { if (InteractionManager.selectedElement) { evt.preventDefault(); let coord = InteractionManager.getMousePosition(evt); let dx = coord.x - InteractionManager.offset.x; let dy = coord.y - InteractionManager.offset.y; InteractionManager.selectedElement.transform.baseVal.getItem(0).setTranslate(dx, dy); } },
+            endDrag: (evt) => { InteractionManager.selectedElement = null; },
+            scaleElement: (evt) => { let target = evt.target.closest('.interactive-item'); if (target) { evt.preventDefault(); let scaleAmount = evt.deltaY > 0 ? 0.95 : 1.05; const svg = $('schematic-svg'); let transforms = target.transform.baseVal; if (transforms.length === 0 || transforms.getItem(0).type !== SVGTransform.SVG_TRANSFORM_TRANSLATE) { let translate = svg.createSVGTransform(); translate.setTranslate(0, 0); transforms.insertItemBefore(translate, 0); } if (transforms.length === 1 || transforms.getItem(1).type !== SVGTransform.SVG_TRANSFORM_SCALE) { let scale = svg.createSVGTransform(); scale.setScale(1, 1); transforms.insertItemBefore(scale, 1); } let currentScaleX = transforms.getItem(1).matrix.a; let currentScaleY = transforms.getItem(1).matrix.d; let newScaleX = currentScaleX * scaleAmount; let newScaleY = currentScaleY * scaleAmount; let bbox = target.getBBox(); let cx = bbox.x + bbox.width / 2; let cy = bbox.y + bbox.height / 2; transforms.getItem(1).setScale(newScaleX, newScaleY); let tx = transforms.getItem(0).matrix.e; let ty = transforms.getItem(0).matrix.f; let dx = cx * (currentScaleX - newScaleX); let dy = cy * (currentScaleY - newScaleY); transforms.getItem(0).setTranslate(tx + dx, ty + dy); } }
+        };
+
+        const AppController = {
+            init: (mode) => {
+                $('startup-modal').style.display = 'none';
+                if (mode === 'new' || mode === 'demo') {
+                    document.querySelectorAll('.input-panel input:not([type="checkbox"]):not([type="color"]):not([type="file"]), .input-panel select:not(#layoutStyle):not(#toolShapeStyle):not(#casingRenderStyle):not(#casingGeometry):not(#bgTheme)').forEach(el => el.value = '');
+                    $('kopDepth').value = '200'; $('inclination').value = '50'; $('azimuth').value = '0'; $('wellType').value = 'Deviated';
+                    ['scaleKop', 'scaleInc', 'scaleCsg30', 'scaleCsg20', 'scaleCsg13', 'scaleProd', 'scaleLiner', 'globalWidthScale'].forEach(id => { if($(id)) $(id).value = '1.0'; });
+                    
+                    if($('casingShoeStyle')) $('casingShoeStyle').value = 'standard';
+                    if($('thinLineConfig')) $('thinLineConfig').value = 'default';
+
+                    AppState.labels = {}; DynamicFields.f1 = []; DynamicFields.f5 = []; AppState.externalOverlayDataUrl = null; $('externalDiagramInput').value = '';
+                    
+                    if(mode === 'demo') {
+                        $('custName').value = "BAPEX"; $('fieldName').value = "Kailashtila Gas Field"; $('wellNo').value = "KTL-08"; $('targetTvd').value = "3150"; $('csgProdDepth').value = "3050"; $('csgProdSize').value = "9.625";
+                        AppState.string = [TableManager.createToolObj(1, 0, 15, '#e11d48', "Tubing hanger", "3.5")];
+                        AppState.packer = [TableManager.createToolObj(2, 2900, 2906, '#16a34a', "Permanent Packer", "6.0")];
+                        AppState.bps = [{ sl: 3, type: 'Bridge Plug', otherValue:'', size: '7', top: 3100, btm: 3104, color: '#475569', vScale: 1, vOrigin: 'center_s' }];
+                        AppState.perfs = [{top: 2950, btm: 2955}];
+                        AppState.lithos = [{top: 2900, btm: 3000, name: "Sandstone"}];
+                    } else { AppState.string = []; AppState.packer = []; AppState.bps = []; AppState.perfs = []; AppState.lithos = []; AppState.enlargeRules = []; AppState.compressRules = []; TableManager.addRow('string'); TableManager.addRow('packer'); }
+                    
+                    DynamicFields.renderInputs('f1'); DynamicFields.renderInputs('f5'); TableManager.renderInputTables(); TableManager.syncData(); UIHelper.toggleWellTypeFields(); 
+                }
+            },
+            loadSavedList: () => { const list = $('saved-list'); list.innerHTML = ''; Object.keys(localStorage).filter(k => k.startsWith('WPROFILE_')).forEach(key => { list.innerHTML += `<li><span>📂 ${key.replace('WPROFILE_', '')}</span><button class="btn-primary btn-xs" onclick="AppController.loadProfile('${key}')">Load</button></li>`; }); },
+            loadProfile: (key) => { const data = JSON.parse(localStorage.getItem(key)); Object.keys(data).forEach(id => { if (id !== 'state' && id !== 'dynData' && $(id)) $(id).type === 'checkbox' ? $(id).checked = data[id] : $(id).value = data[id]; }); Object.assign(AppState, data.state || { tubing: [], string: [], packer: [], bps: [], perfs: [], lithos: [], enlargeRules: [], compressRules: [], labels: {}, externalOverlayDataUrl: null }); if (data.dynData) { DynamicFields.f1 = data.dynData.f1 || []; DynamicFields.f5 = data.dynData.f5 || []; } else { DynamicFields.f1 = []; DynamicFields.f5 = []; } DynamicFields.renderInputs('f1'); DynamicFields.renderInputs('f5'); $('startup-modal').style.display = 'none'; UIHelper.toggleLithoInput(); UIHelper.toggleWellTypeFields(); UIHelper.updateStyles(); TableManager.renderInputTables(); TableManager.syncData(); },
+            render: () => { OutputGenerator.updateTextFields(); OutputGenerator.updateOutputTables(); OutputGenerator.drawSVG(); }
+        };
+
+        window.onload = () => { AppController.loadSavedList(); UIHelper.toggleWellTypeFields(); UIHelper.updateStyles(); InteractionManager.init(); };
+
+    </script>
+</body>
+</html>
